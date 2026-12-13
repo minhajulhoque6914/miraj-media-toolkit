@@ -80,6 +80,8 @@ if not errorlevel 1 (
   goto :deno
 )
 if exist "ffmpeg.exe" if exist "ffprobe.exe" (
+  "ffmpeg.exe" -version >nul 2>nul
+  if errorlevel 1 goto :download_ffmpeg
   echo [OK] ffmpeg + ffprobe: found in this folder
   goto :deno
 )
@@ -121,8 +123,12 @@ if not errorlevel 1 (
   goto :run
 )
 if exist "deno.exe" (
-  echo [OK] Deno: found in this folder
-  goto :run
+  "deno.exe" --version >nul 2>nul
+  if not errorlevel 1 (
+    echo [OK] Deno: found in this folder
+    goto :run
+  )
+  echo [!] deno.exe in this folder is corrupt - re-downloading...
 )
 echo [..] Downloading Deno (~40 MB, once only - needed for YouTube)...
 powershell -NoProfile -ExecutionPolicy Bypass -Command ^
