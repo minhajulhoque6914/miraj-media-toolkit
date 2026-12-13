@@ -639,3 +639,17 @@ input[type="range"]{accent-color:var(--accent)}
   background:var(--teal-grad);transition:width .4s ease}
 .tools-banner.error{border-color:var(--danger)}
 .tools-banner.error #toolsBannerFill{background:var(--danger)}
+
+/* torrent & files (v3.3.0) */
+.torrent-files{margin-top:14px;border:1px solid var(--border-soft);
+  border-radius:18px;overflow:hidden;max-height:380px;overflow-y:auto}
+.torrent-file{display:flex;gap:12px;align-items:center;
+  padding:10px 16px;border-bottom:1px solid var(--border-soft);
+  cursor:pointer;font-size:14px}
+.torrent-file:last-child{border-bottom:none}
+.torrent-file:hover{background:var(--surface-2)}
+.torrent-file input{width:17px;height:17px;accent-color:var(--accent);
+  margin:0;flex:none}
+.torrent-file .tf-path{flex:1;min-width:0;overflow:hidden;
+  text-overflow:ellipsis;white-space:nowrap}
+.torrent-file .tf-size{color:var(--muted);flex:none;font-size:13px}
