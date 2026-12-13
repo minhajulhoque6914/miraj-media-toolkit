@@ -1,7 +1,11 @@
 #!/usr/bin/env python3
 """Miraj Media Toolkit — packaged-app launcher (.exe / .app).
 
-Starts the FastAPI server on 127.0.0.1:8765 and opens the browser.
+Starts the FastAPI server on 127.0.0.1:8765 and opens it in a
+native app window (pywebview: WKWebView on macOS, Edge WebView2
+on Windows) — like any other desktop app, no browser needed.
+If the native window cannot start, it falls back to opening the
+default browser. Closing the app window stops the server.
 Writable state (settings/history/jobs/uploads + downloaded ffmpeg,
 ffprobe, deno) lives in the OS app-data folder, never inside the
 .app bundle / next to the .exe:
@@ -13,9 +17,10 @@ ffprobe, deno) lives in the OS app-data folder, never inside the
 First run downloads ffmpeg + ffprobe + Deno into <data>/bin
 (~120 MB total, once). If that fails the app still starts; the
 affected features show a plain-English error and the next launch
-retries. Set MIRAJ_NO_BROWSER=1 to skip opening the browser
-(used by CI smoke tests). Set MIRAJ_DATA_DIR to override the
-data folder.
+retries. Set MIRAJ_HEADLESS=1 (or MIRAJ_NO_BROWSER=1) to run
+only the server with no window/browser (CI smoke tests).
+Set MIRAJ_BROWSER=1 to force the old browser mode.
+Set MIRAJ_DATA_DIR to override the data folder.
 """
 
 import os
@@ -168,13 +173,56 @@ def port_in_use() -> bool:
         return sock.connect_ex((HOST, PORT)) == 0
 
 
-def open_browser_when_ready():
-    for _ in range(60):
-        if port_in_use():
-            break
-        time.sleep(0.5)
-    if not os.environ.get("MIRAJ_NO_BROWSER"):
-        webbrowser.open(URL)
+def wait_until_ready(timeout=30.0) -> bool:
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        try:
+            with urllib.request.urlopen(URL + "/health", timeout=2) as r:
+                if r.status == 200:
+                    return True
+        except Exception:
+            pass
+        time.sleep(0.25)
+    return port_in_use()
+
+
+def headless() -> bool:
+    return bool(os.environ.get("MIRAJ_HEADLESS")
+                or os.environ.get("MIRAJ_NO_BROWSER"))
+
+
+def open_native_window() -> bool:
+    """Open the app in a native window. Blocks until it is closed.
+
+    Returns True if the window ran (and was closed by the user),
+    False if pywebview/the platform webview is unavailable so the
+    caller can fall back to the browser.
+    """
+    try:
+        import webview
+    except Exception as exc:
+        log(f"Native window unavailable (pywebview import failed: {exc})")
+        return False
+    try:
+        # Allow <a download> / blob downloads (thumbnails, transcripts)
+        # and send external links to the real browser.
+        try:
+            webview.settings["ALLOW_DOWNLOADS"] = True
+            webview.settings["OPEN_EXTERNAL_LINKS_IN_BROWSER"] = True
+        except Exception:
+            pass
+        webview.create_window(
+            "Miraj Media Toolkit", URL,
+            width=1280, height=820, min_size=(960, 640),
+            resizable=True, text_select=True,
+        )
+        log("Opening native app window.")
+        webview.start()
+        log("App window closed.")
+        return True
+    except Exception as exc:
+        log(f"Native window failed ({exc}); falling back to browser.")
+        return False
 
 
 def main():
@@ -184,23 +232,62 @@ def main():
         os.environ.setdefault("MIRAJ_RESOURCE_DIR", sys._MEIPASS)
     log(f"Miraj Media Toolkit starting; data folder: {DATA}")
 
-    if port_in_use():
-        log("Already running on port 8765 — opening browser.")
-        if not os.environ.get("MIRAJ_NO_BROWSER"):
-            webbrowser.open(URL)
+    already = port_in_use() and wait_until_ready(timeout=3)
+    server = None
+    server_thread = None
+    if already:
+        # Single instance: reuse the running server, just show a window.
+        log("Already running on port 8765 — reusing it.")
+    else:
+        # Download ffmpeg/ffprobe/Deno in the background so the UI
+        # opens immediately on first run.
+        threading.Thread(target=ensure_binaries, daemon=True).start()
+        # Import after env is set so app/toolkit pick up dirs.
+        import uvicorn
+        from app import app
+        config = uvicorn.Config(app, host=HOST, port=PORT,
+                                log_level="info")
+        server = uvicorn.Server(config)
+        server_thread = threading.Thread(target=server.run, daemon=True)
+        server_thread.start()
+        if not wait_until_ready(timeout=30):
+            log("Server did not become ready in time; see log above.")
+        log(f"Serving at {URL}")
+
+    def stop_server():
+        if server is not None:
+            server.should_exit = True
+            if server_thread is not None:
+                server_thread.join(timeout=10)
+
+    if headless():
+        log("Headless mode: server only, no window.")
+        try:
+            while server_thread is None or server_thread.is_alive():
+                time.sleep(0.5)
+                if server is None:
+                    break
+        except KeyboardInterrupt:
+            pass
+        stop_server()
         return
 
-    # Download ffmpeg/ffprobe/Deno in the background so the UI opens
-    # immediately on first run; jobs check for the binaries per use.
-    threading.Thread(target=ensure_binaries, daemon=True).start()
+    if not os.environ.get("MIRAJ_BROWSER") and open_native_window():
+        stop_server()
+        log("Miraj Media Toolkit stopped.")
+        return
 
-    # Import after env is set so app/toolkit pick up DATA/RESOURCE dirs.
-    import uvicorn
-    from app import app
-
-    threading.Thread(target=open_browser_when_ready, daemon=True).start()
-    log(f"Serving at {URL} — keep this app open while using it.")
-    uvicorn.run(app, host=HOST, port=PORT, log_level="info")
+    # Fallback: default browser; keep serving until interrupted.
+    log(f"Opening browser at {URL} — keep this app running while using it.")
+    webbrowser.open(URL)
+    try:
+        while server_thread is None or server_thread.is_alive():
+            time.sleep(0.5)
+            if server is None:
+                break
+    except KeyboardInterrupt:
+        pass
+    stop_server()
 
 
 if __name__ == "__main__":
