@@ -15,28 +15,25 @@ ffprobe, deno) lives in the OS app-data folder, never inside the
   Linux:   ~/.local/share/MirajMediaToolkit
 
 First run downloads ffmpeg + ffprobe + Deno into <data>/bin
-(~120 MB total, once). If that fails the app still starts; the
-affected features show a plain-English error and the next launch
-retries. Set MIRAJ_HEADLESS=1 (or MIRAJ_NO_BROWSER=1) to run
+(~120 MB total, once), validated before use; the UI shows a
+setup banner with progress and downloads wait until tools are
+ready. Errors are logged to <data>/launcher.log and
+<data>/app.log. Set MIRAJ_HEADLESS=1 (or MIRAJ_NO_BROWSER=1) to run
 only the server with no window/browser (CI smoke tests).
 Set MIRAJ_BROWSER=1 to force the old browser mode.
 Set MIRAJ_DATA_DIR to override the data folder.
 """
 
 import os
-import platform
-import shutil
 import socket
-import stat
 import sys
 import threading
 import time
 import urllib.request
 import webbrowser
-import zipfile
 from pathlib import Path
 
-EXPECTED_VERSION = "3.2.1"
+EXPECTED_VERSION = "3.2.2"
 HOST = "127.0.0.1"
 PORT = 8765
 URL = f"http://{HOST}:{PORT}"
@@ -73,99 +70,19 @@ def log(msg):
         pass
 
 
-def _download(url, dest: Path) -> bool:
-    log(f"Downloading {url} ...")
-    try:
-        req = urllib.request.Request(url, headers={"User-Agent": "MirajMediaToolkit"})
-        with urllib.request.urlopen(req, timeout=120) as resp, open(dest, "wb") as out:
-            shutil.copyfileobj(resp, out, length=1024 * 256)
-        return dest.is_file() and dest.stat().st_size > 0
-    except Exception as exc:
-        log(f"Download failed ({url}): {exc}")
-        dest.unlink(missing_ok=True)
-        return False
-
-
-def _extract_member(zip_path: Path, member_name: str, dest: Path) -> bool:
-    """Extract the first zip member whose filename matches, to dest."""
-    try:
-        with zipfile.ZipFile(zip_path) as zf:
-            for name in zf.namelist():
-                if Path(name).name.lower() == member_name.lower():
-                    with zf.open(name) as src, open(dest, "wb") as out:
-                        shutil.copyfileobj(src, out, length=1024 * 256)
-                    return True
-    except Exception as exc:
-        log(f"Extract failed ({zip_path.name} -> {member_name}): {exc}")
-    return False
-
-
-def _make_executable(path: Path):
-    if sys.platform.startswith("win"):
-        return
-    try:
-        path.chmod(path.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
-    except Exception:
-        pass
-    if sys.platform == "darwin":
-        # Downloaded binaries carry quarantine; clear it so they can run.
-        try:
-            import subprocess
-            subprocess.run(["xattr", "-dr", "com.apple.quarantine", str(path)],
-                           timeout=15, capture_output=True)
-        except Exception:
-            pass
-
-
 def ensure_binaries():
-    """Fetch ffmpeg/ffprobe/deno into DATA/bin if not already available."""
-    BIN.mkdir(parents=True, exist_ok=True)
-    exe = ".exe" if sys.platform.startswith("win") else ""
-    arch = platform.machine().lower()
-    is_arm = arch in ("arm64", "aarch64")
+    """Start validated tool setup (ffmpeg/ffprobe/Deno) NOW.
 
-    def have(tool):
-        return shutil.which(tool) or (BIN / f"{tool}{exe}").is_file()
-
-    # --- ffmpeg + ffprobe -------------------------------------------------
-    if not (have("ffmpeg") and have("ffprobe")):
-        if sys.platform == "darwin":
-            suffix = "arm" if is_arm else "intel"
-            for tool in ("ffmpeg", "ffprobe"):
-                if have(tool):
-                    continue
-                zp = BIN / f"{tool}.zip"
-                if _download(f"https://www.osxexperts.net/{tool}80{suffix}.zip", zp):
-                    if _extract_member(zp, tool, BIN / tool):
-                        _make_executable(BIN / tool)
-                        log(f"{tool} ready")
-                    zp.unlink(missing_ok=True)
-        elif sys.platform.startswith("win"):
-            zp = BIN / "ffmpeg.zip"
-            url = ("https://github.com/BtbN/FFmpeg-Builds/releases/download/"
-                   "latest/ffmpeg-master-latest-win64-gpl.zip")
-            if _download(url, zp):
-                for tool in ("ffmpeg.exe", "ffprobe.exe"):
-                    if _extract_member(zp, tool, BIN / tool):
-                        log(f"{tool} ready")
-                zp.unlink(missing_ok=True)
-        # Linux: rely on system ffmpeg (dev/CI only).
-
-    # --- Deno (yt-dlp JS runtime for full YouTube extraction) -------------
-    if not have("deno"):
-        if sys.platform == "darwin":
-            name = "deno-aarch64-apple-darwin.zip" if is_arm else "deno-x86_64-apple-darwin.zip"
-        elif sys.platform.startswith("win"):
-            name = "deno-x86_64-pc-windows-msvc.zip"
-        else:
-            name = "deno-x86_64-unknown-linux-gnu.zip"
-        zp = BIN / "deno.zip"
-        url = f"https://github.com/denoland/deno/releases/latest/download/{name}"
-        if _download(url, zp):
-            if _extract_member(zp, f"deno{exe}", BIN / f"deno{exe}"):
-                _make_executable(BIN / f"deno{exe}")
-                log("deno ready")
-            zp.unlink(missing_ok=True)
+    v3.2.2: tools_setup downloads atomically, validates by running
+    each binary, and exposes progress at /api/tools/status; the UI
+    shows a setup banner and download jobs wait for readiness
+    instead of racing a partial binary (the v3.2.1 failure)."""
+    try:
+        import tools_setup
+        snap = tools_setup.ensure_tools_async()
+        log(f"Tools setup: {snap['status']} — {snap['message']}")
+    except Exception as exc:
+        log(f"Tools setup could not start: {exc}")
 
 
 def port_in_use() -> bool:
@@ -361,9 +278,9 @@ def main():
         # Single instance: reuse the running server, just show a window.
         log("Already running on port 8765 — reusing it.")
     else:
-        # Download ffmpeg/ffprobe/Deno in the background so the UI
-        # opens immediately on first run.
-        threading.Thread(target=ensure_binaries, daemon=True).start()
+        # Start ffmpeg/ffprobe/Deno setup immediately; the UI
+        # banner shows progress and downloads wait for readiness.
+        ensure_binaries()
         # Import after env is set so app/toolkit pick up dirs.
         import uvicorn
         from app import app
