@@ -14,7 +14,7 @@ ffprobe, deno) lives in the OS app-data folder, never inside the
   Windows: %APPDATA%\\MirajMediaToolkit
   Linux:   ~/.local/share/MirajMediaToolkit
 
-ffmpeg + ffprobe + Deno are BUNDLED inside the app (v3.2.3) —
+ffmpeg + ffprobe + Deno are BUNDLED inside the app (v3.3.0) —
 no first-run download needed. tools_setup validates each by
 running it; downloading into <data>/bin is only a fallback if a
 bundled tool is missing/corrupt, with a setup banner in the UI. Errors are logged to <data>/launcher.log and
@@ -33,7 +33,7 @@ import urllib.request
 import webbrowser
 from pathlib import Path
 
-EXPECTED_VERSION = "3.2.3"
+EXPECTED_VERSION = "3.3.0"
 HOST = "127.0.0.1"
 PORT = 8765
 URL = f"http://{HOST}:{PORT}"
@@ -73,7 +73,7 @@ def log(msg):
 def ensure_binaries():
     """Start validated tool setup (ffmpeg/ffprobe/Deno) NOW.
 
-    v3.2.3: tools_setup downloads atomically, validates by running
+    v3.3.0: tools_setup downloads atomically, validates by running
     each binary, and exposes progress at /api/tools/status; the UI
     shows a setup banner and download jobs wait for readiness
     instead of racing a partial binary (the v3.2.1 failure)."""
