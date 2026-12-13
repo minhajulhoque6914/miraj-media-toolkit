@@ -28,6 +28,64 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt pyinstaller
+      - name: Fetch bundled tools (macOS arm64)
+        if: runner.os == 'macOS'
+        run: |
+          # v3.2.3: bundle ffmpeg+ffprobe+Deno inside the app;
+          # first-run downloading failed on the user's network.
+          mkdir -p bin
+          fetch_tool() {
+            tool="$1"; primary="$2"; fallback="$3"
+            curl -fL --retry 3 -o "/tmp/$tool.zip" "$primary" || \
+              curl -fL --retry 3 -o "/tmp/$tool.zip" "$fallback"
+            rm -rf "/tmp/$tool-x"; mkdir -p "/tmp/$tool-x"
+            unzip -o -q "/tmp/$tool.zip" -d "/tmp/$tool-x"
+            found=$(find "/tmp/$tool-x" -type f -name "$tool" | head -1)
+            test -n "$found"
+            cp "$found" "bin/$tool"
+            chmod +x "bin/$tool"
+          }
+          fetch_tool ffmpeg \
+            "https://ffmpeg.martin-riedl.de/download/macos/arm64/1789931890_9.0.2/ffmpeg.zip" \
+            "https://www.osxexperts.net/ffmpeg80arm.zip"
+          fetch_tool ffprobe \
+            "https://ffmpeg.martin-riedl.de/download/macos/arm64/1789931890_9.0.2/ffprobe.zip" \
+            "https://www.osxexperts.net/ffprobe80arm.zip"
+          fetch_tool deno \
+            "https://github.com/denoland/deno/releases/latest/download/deno-aarch64-apple-darwin.zip" \
+            "https://github.com/denoland/deno/releases/latest/download/deno-aarch64-apple-darwin.zip"
+          ls -lh bin/
+          file bin/*
+          ./bin/ffmpeg -version | head -1
+          ./bin/ffprobe -version | head -1
+          ./bin/deno --version | head -1
+      - name: Fetch bundled tools (Windows x64)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          # v3.2.3: bundle ffmpeg+ffprobe+Deno inside the .exe.
+          New-Item -ItemType Directory -Force -Path bin | Out-Null
+          $ProgressPreference = "SilentlyContinue"
+          try {
+            Invoke-WebRequest -Uri "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip" -OutFile "$env:RUNNER_TEMP\ffmpeg.zip"
+          } catch {
+            Invoke-WebRequest -Uri "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl.zip" -OutFile "$env:RUNNER_TEMP\ffmpeg.zip"
+          }
+          Expand-Archive -Force "$env:RUNNER_TEMP\ffmpeg.zip" "$env:RUNNER_TEMP\ffmpeg-x"
+          foreach ($tool in "ffmpeg","ffprobe") {
+            $found = Get-ChildItem "$env:RUNNER_TEMP\ffmpeg-x" -Recurse -Filter "$tool.exe" | Select-Object -First 1
+            if (-not $found) { throw "$tool.exe not in archive" }
+            Copy-Item $found.FullName "bin\$tool.exe"
+          }
+          Invoke-WebRequest -Uri "https://github.com/denoland/deno/releases/latest/download/deno-x86_64-pc-windows-msvc.zip" -OutFile "$env:RUNNER_TEMP\deno.zip"
+          Expand-Archive -Force "$env:RUNNER_TEMP\deno.zip" "$env:RUNNER_TEMP\deno-x"
+          $deno = Get-ChildItem "$env:RUNNER_TEMP\deno-x" -Recurse -Filter "deno.exe" | Select-Object -First 1
+          if (-not $deno) { throw "deno.exe not in archive" }
+          Copy-Item $deno.FullName "bin\deno.exe"
+          Get-ChildItem bin | Format-Table Name,Length
+          & .\bin\ffmpeg.exe -version | Select-Object -First 1
+          & .\bin\ffprobe.exe -version | Select-Object -First 1
+          & .\bin\deno.exe --version | Select-Object -First 1
       - name: Build with PyInstaller
         run: pyinstaller --noconfirm MirajMediaToolkit.spec
       - name: Smoke test (Windows)
@@ -59,11 +117,11 @@ jobs:
             $js = Invoke-WebRequest -Uri "http://127.0.0.1:8765/static/app.js" -TimeoutSec 5
             if ($html -match "interface files \(static/\) are missing") { $ok = $false; Write-Host "FAIL: missing-static fallback page served" }
             if ($html -notmatch "Downloader") { $ok = $false; Write-Host "FAIL: UI marker Downloader not in /" }
-            if ($ver -notmatch "3\.2\.2") { $ok = $false; Write-Host "FAIL: /api/version is $ver" }
+            if ($ver -notmatch "3\.2\.3") { $ok = $false; Write-Host "FAIL: /api/version is $ver" }
             if ($js.StatusCode -ne 200) { $ok = $false; Write-Host "FAIL: /static/app.js not 200" }
           }
           if ($ok) {
-            # Tools must download, validate and report ready with paths.
+            # Bundled tools must validate and report ready with bundled paths (no download).
             $toolsOk = $false
             foreach ($i in 1..240) {
               try {
@@ -78,7 +136,9 @@ jobs:
               foreach ($tool in "ffmpeg","ffprobe","deno") {
                 if (-not $t.tools.$tool.ok -or -not $t.tools.$tool.path) {
                   $toolsOk = $false; Write-Host "FAIL: $tool not ok in tools status"
-                } else { Write-Host "$tool ready: $($t.tools.$tool.path) $($t.tools.$tool.version)" }
+                } elseif ($t.tools.$tool.path -notmatch "_MEI") {
+                  $toolsOk = $false; Write-Host "FAIL: $tool not from bundled bin/: $($t.tools.$tool.path)"
+                } else { Write-Host "$tool ready (bundled): $($t.tools.$tool.path) $($t.tools.$tool.version)" }
               }
             }
             if (-not $toolsOk) { $ok = $false }
@@ -132,12 +192,12 @@ jobs:
             curl -sf -o /dev/null http://127.0.0.1:8765/static/app.js || ok=""
             case "$html" in *"interface files (static/) are missing"*) echo "FAIL: missing-static fallback"; ok="";; esac
             case "$html" in *Downloader*) ;; *) echo "FAIL: UI marker missing"; ok="";; esac
-            case "$ver" in *3.2.2*) ;; *) echo "FAIL: version $ver"; ok="";; esac
+            case "$ver" in *3.2.3*) ;; *) echo "FAIL: version $ver"; ok="";; esac
             echo "Bundle static files:"
             find "dist/Miraj Media Toolkit.app" -path "*static/index.html" || true
           fi
           if [ -n "$ok" ]; then
-            # Tools must download, validate and report ready with paths.
+            # Bundled tools must validate and report ready with bundled paths (no download).
             tools_ok=""
             for i in $(seq 1 240); do
               t=$(curl -sf http://127.0.0.1:8765/api/tools/status) || t=""
@@ -150,10 +210,15 @@ jobs:
               for tool in ffmpeg ffprobe deno; do
                 case "$t" in *"$tool"*) ;; *) echo "FAIL: $tool missing in tools status"; tools_ok="";; esac
               done
-              # validated binaries must actually run
-              "$RUNNER_TEMP/miraj-data/bin/ffmpeg" -version | head -1 || tools_ok=""
-              "$RUNNER_TEMP/miraj-data/bin/ffprobe" -version | head -1 || tools_ok=""
-              "$RUNNER_TEMP/miraj-data/bin/deno" --version | head -1 || tools_ok=""
+              # tools must come from inside the .app bundle, not a download
+              case "$t" in *".app/Contents/"*) echo "tools paths are bundled";; *) echo "FAIL: tools not bundled: $t"; tools_ok="";; esac
+              case "$t" in *"miraj-data/bin"*) echo "FAIL: tools from data dir (downloaded)"; tools_ok="";; esac
+              for tool in ffmpeg ffprobe deno; do
+                bundled=$(find "dist/Miraj Media Toolkit.app" -path "*/bin/$tool" -type f | head -1)
+                echo "bundled $tool: $bundled"
+                test -n "$bundled" || tools_ok=""
+                "$bundled" -version 2>/dev/null | head -1 || "$bundled" --version | head -1 || tools_ok=""
+              done
             fi
             [ -n "$tools_ok" ] || ok=""
           fi
@@ -227,7 +292,7 @@ jobs:
           body: |
             Windows: download MirajMediaToolkit-Windows.exe and double-click. It opens in its own app window (no browser).
             macOS: download MirajMediaToolkit-macOS.dmg, open it, drag the app to Applications. It opens in its own app window (no browser).
-            First run downloads ffmpeg/ffprobe/Deno once (~120 MB) with a progress banner; downloads wait until tools are ready.
+            ffmpeg, ffprobe and Deno are built into the app - no first-run download needed, ready immediately.
             Unsigned build: Windows SmartScreen -> More info -> Run anyway.
             macOS Gatekeeper: right-click app -> Open (or xattr -dr com.apple.quarantine on the app).
           files: artifacts/*
