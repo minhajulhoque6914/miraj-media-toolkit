@@ -41,7 +41,13 @@ import uuid
 import zipfile
 from pathlib import Path
 
-TOOLS = ("ffmpeg", "ffprobe", "deno")
+TOOLS = ("ffmpeg", "ffprobe", "deno", "aria2c")
+# aria2c powers Torrent & Files (v3.3.0). It is bundled in packaged
+# builds; in ZIP mode it downloads on Windows/Linux and falls back
+# to PATH on macOS (no static build exists). It is OPTIONAL for
+# readiness: video downloads must never block on the torrent engine.
+REQUIRED_TOOLS = ("ffmpeg", "ffprobe", "deno")
+OPTIONAL_TOOLS = ("aria2c",)
 # Extra folders searched for tools (app.py registers its APP_DIR).
 EXTRA_DIRS = []
 
@@ -188,15 +194,17 @@ def validate(path, tool):
         hit = _VALID_CACHE.get(str(path))
         if hit and hit[:2] == key:
             return hit[2], hit[3]
-    arg = "--version" if tool == "deno" else "-version"
+    arg = "--version" if tool in ("deno", "aria2c") else "-version"
     ok, version = False, None
     try:
         proc = subprocess.run([str(path), arg], capture_output=True,
                               text=True, timeout=20)
         out = (proc.stdout or "") + (proc.stderr or "")
         first = out.strip().splitlines()[0].strip() if out.strip() else ""
-        # ffmpeg/ffprobe print "ffmpeg version ..."; deno "deno 2.x".
-        ok = proc.returncode == 0 and tool in first.lower()
+        # ffmpeg/ffprobe print "ffmpeg version ..."; deno "deno 2.x";
+        # aria2c prints "aria2 version 1.x" (no trailing c).
+        expect = "aria2" if tool == "aria2c" else tool
+        ok = proc.returncode == 0 and expect in first.lower()
         version = first[:120] if first else None
     except Exception:
         ok, version = False, None
@@ -225,7 +233,8 @@ def find_tool(tool):
 
 
 def _detect():
-    """Refresh per-tool ok/path/version in state. Returns missing."""
+    """Refresh per-tool ok/path/version in state. Returns missing
+    REQUIRED tools (aria2c is optional; see OPTIONAL_TOOLS)."""
     missing = []
     for tool in TOOLS:
         path = find_tool(tool)
@@ -236,7 +245,7 @@ def _detect():
             entry["version"] = validate(path, tool)[1] if path else None
             if path:
                 entry["error"] = None
-        if not path:
+        if not path and tool in REQUIRED_TOOLS:
             missing.append(tool)
     return missing
 
@@ -261,7 +270,7 @@ def status():
                              for t, v in _STATE["tools"].items()}
         if not missing:
             snap.update(status="ready", percent=100.0,
-                        message="Tools ready (ffmpeg, ffprobe, Deno).")
+                        message="Tools ready (ffmpeg, ffprobe, Deno, aria2c).")
         else:
             snap["message"] = ("Tools not set up yet: "
                                + ", ".join(missing) + " missing.")
@@ -316,6 +325,21 @@ def _download_plan(missing):
                 "https://github.com/BtbN/FFmpeg-Builds/releases/"
                 "download/latest/ffmpeg-master-latest-win64-gpl.zip"]))
         # Linux: rely on system ffmpeg (dev/CI); reported as error.
+    if "aria2c" in missing:
+        if sys.platform.startswith("win"):
+            plan.append((("aria2c",), [
+                "https://github.com/aria2/aria2/releases/download/"
+                "release-1.37.0/aria2-1.37.0-win-64bit-build1.zip",
+                "https://github.com/abcfy2/aria2-static-build/releases/"
+                "download/1.37.0/aria2-x86_64-w64-mingw32_static.zip"]))
+        elif sys.platform.startswith("linux"):
+            arch = "aarch64" if is_arm else "x86_64"
+            plan.append((("aria2c",), [
+                "https://github.com/abcfy2/aria2-static-build/releases/"
+                f"download/1.37.0/aria2-{arch}-linux-musl_static.zip"]))
+        # macOS: no static aria2c build; bundled in the .app, PATH
+        # fallback (brew install aria2) in ZIP mode. Not planned,
+        # and optional, so setup still succeeds without it.
     if "deno" in missing:
         if sys.platform == "darwin":
             name = ("deno-aarch64-apple-darwin.zip" if is_arm
@@ -409,14 +433,18 @@ def _install_from_zip(zip_path, tools):
 def _ensure():
     try:
         missing = _detect()
-        if not missing:
+        optional_missing = [t for t in OPTIONAL_TOOLS
+                            if not _STATE["tools"][t]["ok"]]
+        if not missing and not optional_missing:
             _set(status="ready", percent=100.0, error=None,
-                 message="Tools ready (ffmpeg, ffprobe, Deno).")
+                 message="Tools ready (ffmpeg, ffprobe, Deno, aria2c).")
             log_line("[tools] all tools already present and valid")
             return
-        plan = _download_plan(missing)
+        plan = _download_plan(missing + optional_missing)
         planned = {t for tools, _ in plan for t in tools}
         unplannable = [t for t in missing if t not in planned]
+        # Optional tools with no download plan (aria2c on macOS ZIP
+        # mode) are simply skipped; PATH fallback may still find it.
         if unplannable:
             raise ToolsError(
                 "could not set up " + ", ".join(unplannable)
@@ -448,6 +476,13 @@ def _ensure():
                 finally:
                     zip_tmp.unlink(missing_ok=True)
             if last_exc is not None:
+                if all(t in OPTIONAL_TOOLS for t in tools):
+                    log_line(f"[tools] optional {label} unavailable: "
+                             f"{last_exc} (torrent page will explain)")
+                    with _LOCK:
+                        for t in tools:
+                            _STATE["tools"][t]["error"] = str(last_exc)
+                    continue
                 raise ToolsError(
                     f"could not download {'/'.join(tools)}: {last_exc}")
             _detect()
@@ -456,7 +491,7 @@ def _ensure():
             raise ToolsError("still missing after setup: "
                              + ", ".join(missing))
         _set(status="ready", percent=100.0, error=None,
-             message="Tools ready (ffmpeg, ffprobe, Deno).")
+             message="Tools ready (ffmpeg, ffprobe, Deno, aria2c).")
         log_line("[tools] setup complete")
     except Exception as exc:
         msg = str(exc) if isinstance(exc, ToolsError) else \
