@@ -184,8 +184,8 @@ WINDOWS (.exe)
    without WebView2, it automatically opens in your browser
    instead; installing the free "WebView2 Runtime" from
    Microsoft fixes that.)
-4) First run downloads ffmpeg + ffprobe + Deno once
-   (~120 MB) into %APPDATA%\MirajMediaToolkit\bin.
+4) ffmpeg, ffprobe and Deno are built into the app — no
+   first-run download needed, it works right away.
    Settings/history are stored in %APPDATA%\MirajMediaToolkit.
 
 MAC (.dmg)
@@ -198,22 +198,23 @@ MAC (.dmg)
    developer certificate.)
 4) The app opens in its OWN window, like any other Mac app —
    no browser needed. Close the window (or Cmd+Q) to quit.
-   First run downloads ffmpeg + ffprobe + Deno once
-   (~120 MB) into
-   ~/Library/Application Support/MirajMediaToolkit/bin.
-   Settings/history live in that same folder.
+   ffmpeg, ffprobe and Deno are built into the app — no
+   first-run download needed, it works right away.
+   Settings/history live in
+   ~/Library/Application Support/MirajMediaToolkit.
 5) Close the app window to stop.
 
 Downloads still save to your Downloads folder by default;
 use the Browse button in the app to change it.
 
-Version 3.2.2 note: downloads failing instantly on first run
-are fixed. The app now sets up ffmpeg/ffprobe/Deno with a
-visible progress banner, validates each tool by running it
-(a partial/corrupt copy is re-downloaded automatically), waits
-for setup before downloading, and shows the real error reason
-instead of a generic "Download failed" message.
-The sidebar footer should read v3.2.2.
+Version 3.2.3 note: ffmpeg, ffprobe and Deno are now BUNDLED
+inside the .exe/.dmg app. Earlier versions downloaded them on
+first run, which failed on some networks ("could not download
+ffmpeg: nodename nor servname provided"). No setup download is
+needed anymore — the app validates its built-in tools and is
+ready immediately. (The ZIP/script version still fetches tools
+on first run via its start script.)
+The sidebar footer should read v3.2.3.
 If anything still fails, the exact reason is in the log files:
   Mac:     ~/Library/Application Support/MirajMediaToolkit/
            launcher.log and app.log (same folder)
