@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Miraj Media Toolkit</title>
-<link rel="stylesheet" href="/static/style.css?v=3.2.1">
+<link rel="stylesheet" href="/static/style.css?v=3.2.2">
 </head>
 <body>
 <!-- SVG icon sprite -->
@@ -103,6 +103,15 @@
         </button>
       </div>
     </header>
+
+    <div id="toolsBanner" class="tools-banner" hidden>
+      <div class="tools-banner-text">
+        <strong id="toolsBannerTitle">Setting up tools…</strong>
+        <span id="toolsBannerMsg">Downloading ffmpeg, ffprobe and Deno (first run only).</span>
+      </div>
+      <div class="tools-banner-bar"><div id="toolsBannerFill"></div></div>
+      <button class="btn small" id="toolsRetryBtn" hidden>Retry setup</button>
+    </div>
 
     <main id="content">
 
@@ -889,6 +898,6 @@
 <div id="toastWrap" aria-live="polite"></div>
 
 <script src="https://www.youtube.com/iframe_api" async></script>
-<script src="/static/app.js?v=3.2.1"></script>
+<script src="/static/app.js?v=3.2.2"></script>
 </body>
 </html>
