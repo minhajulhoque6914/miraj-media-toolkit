@@ -45,7 +45,16 @@ jobs:
             } catch {}
             Start-Sleep -Seconds 2
           }
+          if (-not $ok) {
+            Write-Host "--- launcher.log ---"
+            Get-Content "$env:RUNNER_TEMP\miraj-data\launcher.log" -ErrorAction SilentlyContinue
+            Write-Host "--- launcher-stdout.log ---"
+            Get-Content "$env:RUNNER_TEMP\miraj-data\launcher-stdout.log" -ErrorAction SilentlyContinue
+            Write-Host "--- process ---"
+            Get-Process MirajMediaToolkit -ErrorAction SilentlyContinue | Format-List Id,HasExited
+          }
           Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+          Get-Process MirajMediaToolkit -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
           if (-not $ok) { Write-Error "Health check failed"; exit 1 }
           Write-Host "Health check OK"
       - name: Smoke test + make DMG (macOS)
