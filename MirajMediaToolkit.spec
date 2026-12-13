@@ -11,8 +11,12 @@ import os
 datas = [(os.path.join(SPECPATH, "static"), "static")]
 binaries = []
 hiddenimports = []
-for pkg in ("yt_dlp", "uvicorn", "fastapi", "starlette", "pydantic",
-            "multipart", "PIL", "webview", "clr_loader",
+# yt_dlp_ejs carries the YouTube n-challenge solver JS
+# (yt/solver/*.min.js) that yt-dlp loads at runtime via Deno.
+# It is a separate package from yt_dlp, so collect it explicitly —
+# without it packaged YouTube downloads can fail even with Deno.
+for pkg in ("yt_dlp", "yt_dlp_ejs", "uvicorn", "fastapi", "starlette",
+            "pydantic", "multipart", "PIL", "webview", "clr_loader",
             "pythonnet", "proxy_tools", "bottle"):
     try:
         d, b, h = collect_all(pkg)
@@ -20,6 +24,7 @@ for pkg in ("yt_dlp", "uvicorn", "fastapi", "starlette", "pydantic",
     except Exception:
         pass
 hiddenimports += collect_submodules("uvicorn")
+hiddenimports += ["yt_dlp_ejs", "yt_dlp_ejs.yt.solver", "tools_setup"]
 hiddenimports += ["webview", "webview.platforms.cocoa",
                   "webview.platforms.edgechromium",
                   "webview.platforms.winforms", "clr"]
