@@ -233,12 +233,13 @@ function notify(title, body) {
 /* ================= navigation ================= */
 const PAGE_TITLES = {
   home: "Home", downloader: "Downloader", queue: "Queue",
+  torrent: "Torrent & Files",
   video: "Video Tools", audio: "Audio Tools",
   subs: "Subtitles & Transcript",
   image: "Thumbnail & Image",
   history: "Download History", settings: "Settings",
 };
-const NAV_ORDER = ["home", "downloader", "queue", "video", "audio", "subs", "image", "history", "settings"];
+const NAV_ORDER = ["home", "downloader", "queue", "torrent", "video", "audio", "subs", "image", "history", "settings"];
 
 function gotoPage(page, focusId) {
   if (!PAGE_TITLES[page]) return;
@@ -250,6 +251,7 @@ function gotoPage(page, focusId) {
   $("sidebarScrim").hidden = true;
   if (page === "history") loadHistory();
   if (page === "queue") refreshJobs();
+  if (page === "torrent") { loadAria2Status(); refreshTorrentJobs(); }
   if (page === "settings") { loadSettingsIntoForm(); loadStorage(); }
   if (focusId) {
     const el = $(focusId);
@@ -804,6 +806,268 @@ async function runTool(tool, payload, container, opts) {
   return final;
 }
 
+
+/* ================= torrent & files (aria2c) ================= */
+let torrentMeta = null;      // last metadata payload
+let torrentJobs = [];
+let torrentSignature = "";
+
+async function loadAria2Status() {
+  const el = $("aria2Status");
+  if (!el) return;
+  try {
+    const st = await apiGet("/api/torrent/status");
+    el.textContent = st.ready
+      ? "Engine: " + (st.version || "aria2c") + (st.bundled ? " (built-in)" : "")
+      : "Engine: aria2c not available yet";
+  } catch (e) { el.textContent = ""; }
+}
+
+function torrentSelected() {
+  return $$("[data-torrent-check]").filter((c) => c.checked)
+    .map((c) => Number(c.dataset.torrentCheck));
+}
+function updateTorrentSelectedInfo() {
+  if (!torrentMeta) return;
+  const sel = new Set(torrentSelected());
+  const files = torrentMeta.files.filter((f) => sel.has(f.index));
+  const size = files.reduce((a, f) => a + (f.size || 0), 0);
+  $("torrentSelectedInfo").textContent =
+    files.length + " of " + torrentMeta.files.length +
+    " files selected · " + fmtBytes(size);
+  $("torrentDownloadBtn").disabled = files.length === 0;
+}
+
+function renderTorrentMeta(meta) {
+  torrentMeta = meta;
+  $("torrentMeta").hidden = false;
+  $("torrentName").textContent = meta.name || "Torrent";
+  $("torrentMetaInfo").textContent =
+    meta.files.length + " files · " + fmtBytes(meta.total_size) +
+    " total";
+  $("torrentFiles").innerHTML = meta.files.map((f) =>
+    '<label class="torrent-file">' +
+    '<input type="checkbox" data-torrent-check="' + f.index + '" checked>' +
+    '<span class="tf-path" title="' + esc(f.path) + '">' + esc(f.path) + "</span>" +
+    '<span class="tf-size">' + fmtBytes(f.size) + "</span></label>"
+  ).join("");
+  $$("[data-torrent-check]").forEach((c) =>
+    c.addEventListener("change", updateTorrentSelectedInfo));
+  if (!$("torrentSaveDir").value.trim() && state.settings.download_dir) {
+    $("torrentSaveDir").value = state.settings.download_dir;
+  }
+  updateTorrentSelectedInfo();
+}
+
+async function fetchTorrentMetadata() {
+  const input = $("torrentInput").value.trim();
+  showUrlError("torrentError", "");
+  if (!input) {
+    showUrlError("torrentError", "Paste a magnet link or .torrent URL first.");
+    return;
+  }
+  const btn = $("torrentFetchBtn");
+  btn.disabled = true;
+  $("torrentFetchState").innerHTML =
+    '<span class="spinner"></span> Fetching file list… ' +
+    (/^magnet:/i.test(input) ? "(waiting for peers, can take a minute)" : "");
+  try {
+    const body = /^magnet:/i.test(input)
+      ? { magnet: input } : { torrent_url: input };
+    const meta = await apiPost("/api/torrent/metadata", body);
+    $("torrentFetchState").textContent = "";
+    renderTorrentMeta(meta);
+    toast("File list loaded", "success");
+  } catch (e) {
+    $("torrentFetchState").textContent = "";
+    showUrlError("torrentError", e.message);
+    toast(e.message, "error");
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function uploadTorrentFile(file) {
+  if (!file) return;
+  showUrlError("torrentError", "");
+  $("torrentFetchState").innerHTML =
+    '<span class="spinner"></span> Reading ' + esc(file.name) + "…";
+  try {
+    const fd = new FormData();
+    fd.append("file", file);
+    const res = await fetch("/api/torrent/upload", { method: "POST", body: fd });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.detail || ("HTTP " + res.status));
+    $("torrentFetchState").textContent = "";
+    renderTorrentMeta(data);
+    toast("File list loaded", "success");
+  } catch (e) {
+    $("torrentFetchState").textContent = "";
+    showUrlError("torrentError", e.message);
+    toast(e.message, "error");
+  }
+}
+
+async function startTorrentDownload() {
+  if (!torrentMeta) return;
+  const select = torrentSelected();
+  if (!select.length) { toast("Select at least one file", "error"); return; }
+  const btn = $("torrentDownloadBtn");
+  btn.disabled = true;
+  try {
+    await apiPost("/api/torrent/download", {
+      metadata_id: torrentMeta.metadata_id,
+      select,
+      save_dir: $("torrentSaveDir").value.trim() || null,
+    });
+    toast("Torrent download started", "success");
+    torrentSignature = "";
+    await refreshTorrentJobs();
+  } catch (e) {
+    showUrlError("torrentError", e.message);
+    toast(e.message, "error");
+  } finally {
+    btn.disabled = false;
+    updateTorrentSelectedInfo();
+  }
+}
+
+async function startDirectDownload() {
+  const url = $("directUrl").value.trim();
+  showUrlError("directError", "");
+  if (!validUrl(url)) {
+    showUrlError("directError", "Paste a valid direct file link (http/https).");
+    return;
+  }
+  if (/^magnet:/i.test(url) || directFileExt(url) === "torrent") {
+    $("torrentInput").value = url;
+    fetchTorrentMetadata();
+    return;
+  }
+  const btn = $("directDownloadBtn");
+  btn.disabled = true;
+  try {
+    await apiPost("/api/direct/download", {
+      url,
+      save_dir: $("directSaveDir").value.trim() || null,
+    });
+    toast("File download started", "success");
+    torrentSignature = "";
+    await refreshTorrentJobs();
+  } catch (e) {
+    showUrlError("directError", e.message);
+    toast(e.message, "error");
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function torrentJobMeta(j) {
+  const parts = [];
+  if (j.percent != null) parts.push(j.percent.toFixed(1) + "%");
+  parts.push(fmtMB(j.downloaded_bytes) +
+    (j.total_bytes ? " / " + fmtMB(j.total_bytes) : ""));
+  if (j.speed) parts.push(fmtSpeed(j.speed));
+  if (j.eta_seconds != null && j.status === "downloading") {
+    parts.push("ETA " + fmtEta(j.eta_seconds));
+  }
+  if (j.kind === "torrent" && j.status === "downloading") {
+    parts.push("Peers " + (j.peers || 0) + " · Seeds " + (j.seeders || 0));
+  }
+  return parts.join(" · ");
+}
+
+function renderTorrentJobs() {
+  const box = $("torrentList");
+  if (!box) return;
+  const active = torrentJobs.filter((j) =>
+    ["downloading", "queued", "paused"].includes(j.status)).length;
+  const badge = $("torrentBadge");
+  if (badge) { badge.hidden = active === 0; badge.textContent = active; }
+  const signature = torrentJobs.map((j) => j.gid + ":" + j.status).join("|");
+  if (signature === torrentSignature && box.children.length) {
+    for (const j of torrentJobs) {
+      const el = box.querySelector('[data-tjob="' + CSS.escape(String(j.gid)) + '"]');
+      if (!el) continue;
+      const fill = el.querySelector("[data-fill]");
+      if (fill && j.percent != null) {
+        fill.style.width = Math.max(0, Math.min(100, j.percent)) + "%";
+      }
+      const meta = el.querySelector("[data-meta]");
+      if (meta) meta.textContent = torrentJobMeta(j);
+    }
+    return;
+  }
+  torrentSignature = signature;
+  if (!torrentJobs.length) {
+    box.innerHTML = '<div class="empty">No torrent or file downloads yet</div>';
+    return;
+  }
+  box.innerHTML = torrentJobs.map((j) => {
+    let actions = "";
+    if (j.status === "paused") {
+      actions += '<button class="btn" data-torrent-action="resume" data-id="' + esc(j.gid) + '">Resume</button>';
+    } else if (j.status === "downloading" || j.status === "queued") {
+      actions += '<button class="btn" data-torrent-action="pause" data-id="' + esc(j.gid) + '">Pause</button>';
+    }
+    if (j.save_dir) {
+      actions += '<button class="btn" data-torrent-action="open" data-id="' + esc(j.gid) + '">Open folder</button>';
+    }
+    actions += '<button class="btn" data-torrent-action="remove" data-id="' + esc(j.gid) + '">Remove</button>';
+    const sub = (j.kind === "torrent" ? "Torrent" : "Direct file") +
+      (j.save_dir ? " · " + j.save_dir : "");
+    return '<div class="job-item" data-tjob="' + esc(j.gid) + '">' +
+      '<div class="job-main">' +
+      '<div class="job-title" title="' + esc(j.name) + '">' + esc(j.name) + "</div>" +
+      '<div class="job-sub">' + esc(sub) + "</div>" +
+      progressBarHtml(j) +
+      '<div class="progress-meta" data-meta>' + esc(torrentJobMeta(j)) + "</div>" +
+      (j.error ? '<div class="field-error">' + esc(j.error) + "</div>" : "") +
+      '<div class="job-actions">' + actions + "</div></div>" +
+      statusBadgeHtml(j.status) + "</div>";
+  }).join("");
+}
+
+async function refreshTorrentJobs() {
+  try {
+    const data = await apiGet("/api/torrent/list");
+    torrentJobs = data.jobs || [];
+    renderTorrentJobs();
+  } catch (e) { /* engine not ready; next poll retries */ }
+}
+
+async function torrentJobAction(action, gid) {
+  const job = torrentJobs.find((j) => String(j.gid) === String(gid));
+  try {
+    if (action === "open") {
+      await openFolder(job && (job.path || job.save_dir));
+      return;
+    }
+    if (action === "remove" &&
+        job && ["downloading", "queued", "paused"].includes(job.status)) {
+      if (!(await confirmDialog("Cancel and remove this download?"))) return;
+    }
+    await apiPost("/api/torrent/" + encodeURIComponent(gid) + "/" + action);
+    toast(action === "pause" ? "Paused"
+      : action === "resume" ? "Resumed" : "Removed", "success");
+    torrentSignature = "";
+    await refreshTorrentJobs();
+  } catch (e) {
+    toast(e.message, "error");
+  }
+}
+
+async function pasteInto(inputId, thenFetch) {
+  try {
+    const text = (await navigator.clipboard.readText() || "").trim();
+    if (!text) { toast("Clipboard is empty", "error"); return; }
+    $(inputId).value = text;
+    if (thenFetch) fetchTorrentMetadata();
+  } catch (e) {
+    toast("Clipboard blocked; press Ctrl+V instead", "error");
+  }
+}
+
 /* ================= downloader ================= */
 function setAnalyzeState(html) { $("dlAnalyzeState").innerHTML = html || ""; }
 function showUrlError(elId, msg) {
@@ -813,9 +1077,36 @@ function showUrlError(elId, msg) {
 }
 function validUrl(u) { return /^https?:\/\/\S+\.\S+/i.test((u || "").trim()); }
 
+const DIRECT_FILE_EXTS = ["zip","rar","7z","tar","gz","bz2","xz","exe","msi","dmg","pkg","deb","rpm","apk","iso","img","pdf","epub","mp3","flac","wav","doc","docx","xls","xlsx","ppt","pptx","psd","ai","blend","torrent"];
+function directFileExt(url) {
+  try {
+    const path = new URL(url).pathname.toLowerCase();
+    const m = path.match(/\.([a-z0-9]{2,5})$/);
+    return m && DIRECT_FILE_EXTS.includes(m[1]) ? m[1] : null;
+  } catch (e) { return null; }
+}
+
 async function analyzeUrl(url, source) {
   url = (url || "").trim();
   const errEl = source === "home" ? "homeUrlError" : "dlUrlError";
+  // Magnet links and direct files live on the Torrent & Files page.
+  if (/^magnet:\?/i.test(url)) {
+    gotoPage("torrent");
+    $("torrentInput").value = url;
+    fetchTorrentMetadata();
+    return;
+  }
+  if (validUrl(url) && directFileExt(url)) {
+    gotoPage("torrent");
+    if (directFileExt(url) === "torrent") {
+      $("torrentInput").value = url;
+      fetchTorrentMetadata();
+    } else {
+      $("directUrl").value = url;
+      toast("Direct file link detected — press Download file");
+    }
+    return;
+  }
   if (!validUrl(url)) {
     showUrlError(errEl, "Please paste a valid http(s) link.");
     return;
@@ -1222,7 +1513,7 @@ function applyPreset(name) {
 async function pasteAndAnalyze(source) {
   try {
     const text = await navigator.clipboard.readText();
-    if (!text || !validUrl(text.trim())) {
+    if (!text || (!validUrl(text.trim()) && !/^magnet:\?/i.test(text.trim()))) {
       toast("No URL in clipboard", "error");
       return;
     }
@@ -2100,6 +2391,38 @@ function init() {
     } catch (e) { toast(e.message, "error"); }
   });
 
+  /* torrent & files */
+  on("torrentFetchBtn", "click", fetchTorrentMetadata);
+  on("torrentPasteBtn", "click", () => pasteInto("torrentInput", true));
+  on("torrentInput", "keydown", (e) => {
+    if (e.key === "Enter") fetchTorrentMetadata();
+  });
+  on("torrentFileInput", "change", (e) => {
+    uploadTorrentFile(e.target.files && e.target.files[0]);
+    e.target.value = "";
+  });
+  on("torrentSelectAll", "click", () => {
+    $$("[data-torrent-check]").forEach((c) => { c.checked = true; });
+    updateTorrentSelectedInfo();
+  });
+  on("torrentSelectNone", "click", () => {
+    $$("[data-torrent-check]").forEach((c) => { c.checked = false; });
+    updateTorrentSelectedInfo();
+  });
+  on("torrentDownloadBtn", "click", startTorrentDownload);
+  on("directDownloadBtn", "click", startDirectDownload);
+  on("directPasteBtn", "click", () => pasteInto("directUrl", false));
+  on("directUrl", "keydown", (e) => {
+    if (e.key === "Enter") startDirectDownload();
+  });
+  on("torrentRefresh", "click", refreshTorrentJobs);
+  on("torrentList", "click", (e) => {
+    const btn = e.target.closest("[data-torrent-action]");
+    if (btn && !btn.disabled) {
+      torrentJobAction(btn.dataset.torrentAction, btn.dataset.id);
+    }
+  });
+
   /* video import */
   setupDropzone("videoDrop", "videoFileInput", importVideoFiles);
   on("videoPathBtn", "click", loadVideoFromPath);
@@ -2503,7 +2826,7 @@ function init() {
     if (tag === "input" || tag === "textarea" || e.target.isContentEditable) return;
     if (state.page !== "home" && state.page !== "downloader") return;
     const text = (e.clipboardData && e.clipboardData.getData("text") || "").trim();
-    if (text && validUrl(text)) {
+    if (text && (validUrl(text) || /^magnet:\?/i.test(text))) {
       e.preventDefault();
       analyzeUrl(text, state.page);
     }
@@ -2517,6 +2840,8 @@ function init() {
   loadHistory(true);
   refreshJobs();
   setInterval(refreshJobs, 2500);
+  refreshTorrentJobs();
+  setInterval(refreshTorrentJobs, 2000);
   setInterval(loadStorage, 60000);
 }
 
