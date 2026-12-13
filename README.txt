@@ -18,6 +18,19 @@ WHAT IT DOES
 - Downloads are fast: parallel fragments + hardware
   acceleration (VideoToolbox on Mac, NVENC/QSV on Windows)
   when available.
+- TORRENT & FILES page (v3.3.0): paste a magnet link, upload
+  a .torrent file, or paste a .torrent URL; see the file list,
+  tick only the files you want, download with progress, speed,
+  peers/seeds and ETA. Pause/resume/cancel anytime. Seeding
+  stops automatically when the download finishes, and closing
+  the app pauses everything (resume next time you open it).
+- Direct file links too: ZIP, EXE, DMG, PDF, ISO, MP3 and any
+  other file URL, with fast multi-connection download + resume.
+  Paste a magnet or direct file link into the Downloader and
+  the app sends it to the Torrent & Files page automatically.
+  (In the packaged .exe/.app the torrent engine, aria2c, is
+  built in. In this ZIP version it downloads automatically on
+  Windows; on Mac install it once with: brew install aria2)
 - MP4 downloads use QuickTime-compatible H.264 + AAC, so they
   open in QuickTime Player / Premiere Pro. (YouTube's AV1/VP9
   "best" streams do not.) For maximum resolution/codecs
