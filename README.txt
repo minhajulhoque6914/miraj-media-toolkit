@@ -160,3 +160,40 @@ Where are my files?
      the Browse button (Downloader page or Settings).
 
 Only download videos you have the right to save.
+
+
+==============================================================
+  WINDOWS .EXE / MAC .DMG VERSION
+==============================================================
+
+Download from GitHub Releases:
+https://github.com/minhajulhoque6914/miraj-media-toolkit/releases
+
+WINDOWS (.exe)
+1) Download MirajMediaToolkit-Windows.exe.
+2) Double-click it. If SmartScreen says "Windows protected
+   your PC": click "More info" -> "Run anyway" (unsigned app).
+3) A console window opens and your browser opens the app at
+   http://127.0.0.1:8765. Keep the console window open while
+   using it; close it (or Ctrl+C) to stop.
+4) First run downloads ffmpeg + ffprobe + Deno once
+   (~120 MB) into %APPDATA%\MirajMediaToolkit\bin.
+   Settings/history are stored in %APPDATA%\MirajMediaToolkit.
+
+MAC (.dmg)
+1) Download MirajMediaToolkit-macOS.dmg and open it.
+2) Drag "Miraj Media Toolkit" into Applications.
+3) First launch: right-click the app -> Open -> Open.
+   If macOS says it is "damaged", run in Terminal:
+   xattr -dr com.apple.quarantine "/Applications/Miraj Media Toolkit.app"
+   then open the app again. (Unsigned build, no Apple
+   developer certificate.)
+4) Your browser opens the app at http://127.0.0.1:8765.
+   First run downloads ffmpeg + ffprobe + Deno once
+   (~120 MB) into
+   ~/Library/Application Support/MirajMediaToolkit/bin.
+   Settings/history live in that same folder.
+5) Quit the app from the Dock (right-click -> Quit) to stop.
+
+Downloads still save to your Downloads folder by default;
+use the Browse button in the app to change it.
