@@ -35,6 +35,7 @@ from pydantic import BaseModel
 
 import toolkit
 import tools_setup
+import torrent_engine
 
 app = FastAPI(title="Miraj Media Toolkit")
 
@@ -1891,6 +1892,16 @@ toolkit.init(
     history_lock=HISTORY_LOCK,
 )
 app.include_router(toolkit.router)
+# Torrent / magnet + direct-file downloads via aria2c (v3.3.0).
+torrent_engine.init(
+    data_dir=DATA_DIR,
+    download_dir=DOWNLOAD_DIR,
+    effective_download_dir=toolkit.effective_download_dir,
+    record_history=record_history,
+)
+app.include_router(torrent_engine.router)
+import atexit as _atexit
+_atexit.register(torrent_engine.ARIA2.shutdown)
 toolkit.restore_jobs()  # unfinished downloads -> 'interrupted' (retryable)
 # Start tool setup immediately (also covers ZIP/script mode, where
 # there is no launcher). The UI banner shows progress; download
