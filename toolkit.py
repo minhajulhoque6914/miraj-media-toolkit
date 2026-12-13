@@ -85,7 +85,7 @@ except Exception:
 SETTINGS_FILE = DATA_DIR / "settings.json"
 JOBS_FILE = DATA_DIR / "jobs.json"
 UPLOAD_DIR = DATA_DIR / "workspace_uploads"
-VERSION = "3.2.1"
+VERSION = "3.2.2"
 APP_NAME = "Miraj Media Toolkit"
 MAX_UPLOAD_BYTES = 2 * 1024 * 1024 * 1024  # 2 GB per file
 
@@ -706,6 +706,14 @@ async def api_upload(files: list[UploadFile] = File(...)):
 
 
 def find_ffprobe():
+    # Validated only: a partial/corrupt ffprobe must never be used.
+    try:
+        import tools_setup
+        found = tools_setup.find_tool("ffprobe")
+        if found:
+            return found
+    except Exception:
+        pass
     ffmpeg = CTX["find_ffmpeg"]()
     exe = "ffprobe.exe" if os.name == "nt" else "ffprobe"
     candidates = []
