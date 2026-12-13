@@ -7,13 +7,17 @@ datas = [("static", "static")]
 binaries = []
 hiddenimports = []
 for pkg in ("yt_dlp", "uvicorn", "fastapi", "starlette", "pydantic",
-            "multipart", "PIL"):
+            "multipart", "PIL", "webview", "clr_loader",
+            "pythonnet", "proxy_tools", "bottle"):
     try:
         d, b, h = collect_all(pkg)
         datas += d; binaries += b; hiddenimports += h
     except Exception:
         pass
 hiddenimports += collect_submodules("uvicorn")
+hiddenimports += ["webview", "webview.platforms.cocoa",
+                  "webview.platforms.edgechromium",
+                  "webview.platforms.winforms", "clr"]
 
 a = Analysis(
     ["launcher.py"],
@@ -40,5 +44,5 @@ if sys.platform == "darwin":
                              "LSMinimumSystemVersion": "11.0"})
 else:
     exe = EXE(pyz, a.scripts, a.binaries, a.datas, [],
-              name="MirajMediaToolkit", console=True, upx=False,
+              name="MirajMediaToolkit", console=False, upx=False,
               disable_windowed_traceback=False)
