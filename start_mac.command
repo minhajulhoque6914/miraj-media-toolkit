@@ -78,34 +78,47 @@ echo "[OK] Python: $(./venv/bin/python --version 2>&1)"
 
 # --- 3) ffmpeg + ffprobe (merge, MP3, clip processing) --------------------
 ARCH="$(uname -m)"
-if [ "$ARCH" = "arm64" ]; then SUFFIX="arm"; else SUFFIX="intel"; fi
+if [ "$ARCH" = "arm64" ]; then
+  SUFFIX="arm"; RIEDL="arm64/1789931890_9.0.2"
+else
+  SUFFIX="intel"; RIEDL="amd64/1789931006_9.0.2"
+fi
 for TOOL in ffmpeg ffprobe; do
-  if command -v "$TOOL" >/dev/null 2>&1; then
+  if command -v "$TOOL" >/dev/null 2>&1 && "$TOOL" -version >/dev/null 2>&1; then
     echo "[OK] $TOOL: found on system"
-  elif [ -x "./$TOOL" ]; then
+  elif [ -x "./$TOOL" ] && "./$TOOL" -version >/dev/null 2>&1; then
     echo "[OK] $TOOL: found in this folder"
   else
+    # Missing OR corrupt/partial copy: (re)download. The app also
+    # validates and repairs tools itself, with a progress banner.
     echo "[..] Downloading $TOOL ($ARCH, once only)..."
-    if curl -fL --progress-bar -o "$TOOL.zip" \
-         "https://www.osxexperts.net/${TOOL}80${SUFFIX}.zip" \
+    rm -f "./$TOOL"
+    if { curl -fL --progress-bar -o "$TOOL.zip" \
+           "https://ffmpeg.martin-riedl.de/download/macos/${RIEDL}/${TOOL}.zip" \
+         || curl -fL --progress-bar -o "$TOOL.zip" \
+           "https://www.osxexperts.net/${TOOL}80${SUFFIX}.zip"; } \
        && unzip -o -q "$TOOL.zip"; then
       rm -f "$TOOL.zip"
       chmod +x "./$TOOL" 2>/dev/null
       xattr -dr com.apple.quarantine "./$TOOL" 2>/dev/null
-      echo "[OK] $TOOL ready"
+      if "./$TOOL" -version >/dev/null 2>&1; then
+        echo "[OK] $TOOL ready"
+      else
+        echo "[!] $TOOL downloaded but does not run — the app will"
+        echo "    retry setup itself and show the real error."
+      fi
     else
       rm -f "$TOOL.zip"
-      echo "[!] $TOOL download failed — the app still starts; some"
-      echo "    features (Best-quality merge / MP3 / clips) may not"
-      echo "    work. Run this again later to retry."
+      echo "[!] $TOOL download failed — the app still starts and"
+      echo "    retries tool setup itself (progress banner in UI)."
     fi
   fi
 done
 
 # --- 4) Deno (JS runtime yt-dlp needs for full YouTube extraction) --------
-if command -v deno >/dev/null 2>&1; then
+if command -v deno >/dev/null 2>&1 && deno --version >/dev/null 2>&1; then
   echo "[OK] Deno: found on system"
-elif [ -x "./deno" ]; then
+elif [ -x "./deno" ] && ./deno --version >/dev/null 2>&1; then
   echo "[OK] Deno: found in this folder"
 else
   if [ "$ARCH" = "arm64" ]; then
