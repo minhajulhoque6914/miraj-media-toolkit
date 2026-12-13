@@ -3,7 +3,12 @@
 import sys
 from PyInstaller.utils.hooks import collect_all, collect_submodules
 
-datas = [("static", "static")]
+import os
+# Absolute source path so datas are found regardless of build cwd.
+# Destination "static" -> _MEIPASS/static (onefile .exe) and
+# Contents/Frameworks/static (macOS .app); resolver checks both
+# plus Contents/Resources.
+datas = [(os.path.join(SPECPATH, "static"), "static")]
 binaries = []
 hiddenimports = []
 for pkg in ("yt_dlp", "uvicorn", "fastapi", "starlette", "pydantic",
