@@ -177,9 +177,13 @@ WINDOWS (.exe)
 1) Download MirajMediaToolkit-Windows.exe.
 2) Double-click it. If SmartScreen says "Windows protected
    your PC": click "More info" -> "Run anyway" (unsigned app).
-3) A console window opens and your browser opens the app at
-   http://127.0.0.1:8765. Keep the console window open while
-   using it; close it (or Ctrl+C) to stop.
+3) The app opens in its OWN window, like any other Windows
+   app — no browser, no console. Close the window to quit.
+   (It uses Microsoft Edge WebView2, already included in
+   Windows 11 and most Windows 10 PCs. On a very old Windows
+   without WebView2, it automatically opens in your browser
+   instead; installing the free "WebView2 Runtime" from
+   Microsoft fixes that.)
 4) First run downloads ffmpeg + ffprobe + Deno once
    (~120 MB) into %APPDATA%\MirajMediaToolkit\bin.
    Settings/history are stored in %APPDATA%\MirajMediaToolkit.
@@ -192,12 +196,13 @@ MAC (.dmg)
    xattr -dr com.apple.quarantine "/Applications/Miraj Media Toolkit.app"
    then open the app again. (Unsigned build, no Apple
    developer certificate.)
-4) Your browser opens the app at http://127.0.0.1:8765.
+4) The app opens in its OWN window, like any other Mac app —
+   no browser needed. Close the window (or Cmd+Q) to quit.
    First run downloads ffmpeg + ffprobe + Deno once
    (~120 MB) into
    ~/Library/Application Support/MirajMediaToolkit/bin.
    Settings/history live in that same folder.
-5) Quit the app from the Dock (right-click -> Quit) to stop.
+5) Close the app window to stop.
 
 Downloads still save to your Downloads folder by default;
 use the Browse button in the app to change it.
