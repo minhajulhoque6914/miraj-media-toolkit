@@ -9,6 +9,19 @@ import os
 # Contents/Frameworks/static (macOS .app); resolver checks both
 # plus Contents/Resources.
 datas = [(os.path.join(SPECPATH, "static"), "static")]
+# v3.2.3: bundle ffmpeg + ffprobe + Deno INSIDE the app so first
+# run never downloads tools (fragile: DNS/host failures on the
+# user's network broke setup). CI fetches static builds into bin/
+# before running PyInstaller. Datas (not binaries) so PyInstaller
+# does not dependency-scan/strip them; tools_setup chmods +x and
+# validates by running -version at runtime. Destination "bin" ->
+# _MEIPASS/bin (onefile .exe), Contents/Frameworks/bin (.app).
+_bin = os.path.join(SPECPATH, "bin")
+if os.path.isdir(_bin) and os.listdir(_bin):
+    datas.append((_bin, "bin"))
+    print("Bundling tools from", _bin, os.listdir(_bin))
+else:
+    print("WARNING: bin/ missing or empty - tools NOT bundled")
 binaries = []
 hiddenimports = []
 # yt_dlp_ejs carries the YouTube n-challenge solver JS
