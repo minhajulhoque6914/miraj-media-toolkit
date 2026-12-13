@@ -206,3 +206,10 @@ MAC (.dmg)
 
 Downloads still save to your Downloads folder by default;
 use the Browse button in the app to change it.
+
+Version 3.2.1 note: if an older copy of the app/ZIP server is
+still running, the app now detects it (wrong version or missing
+interface) and replaces it automatically. If the window ever
+shows "interface files are missing", quit the app fully
+(Cmd+Q on Mac), make sure no old copy is running, and reopen;
+the sidebar footer should read v3.2.1.
