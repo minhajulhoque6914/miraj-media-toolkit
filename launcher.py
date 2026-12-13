@@ -225,8 +225,24 @@ def open_native_window() -> bool:
         return False
 
 
+def _fix_windowed_streams():
+    """Windowed (no-console) builds have sys.stdout/stderr = None,
+    which breaks uvicorn's logging config on Windows. Redirect
+    missing streams to a log file in the data folder."""
+    for name in ("stdout", "stderr"):
+        if getattr(sys, name, None) is None:
+            try:
+                DATA.mkdir(parents=True, exist_ok=True)
+                setattr(sys, name, open(DATA / "launcher-stdout.log",
+                                        "a", encoding="utf-8",
+                                        buffering=1))
+            except Exception:
+                setattr(sys, name, open(os.devnull, "w"))
+
+
 def main():
     DATA.mkdir(parents=True, exist_ok=True)
+    _fix_windowed_streams()
     os.environ.setdefault("MIRAJ_DATA_DIR", str(DATA))
     if getattr(sys, "frozen", False):
         os.environ.setdefault("MIRAJ_RESOURCE_DIR", sys._MEIPASS)
