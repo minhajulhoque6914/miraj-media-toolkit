@@ -1,0 +1,894 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Miraj Media Toolkit</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<!-- SVG icon sprite -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11l9-8 9 8v10a1 1 0 0 1-1 1h-5v-7h-6v7H4a1 1 0 0 1-1-1z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m0 0l-5-5m5 5l5-5M4 21h16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-queue" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-video" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M10 9l5 3-5 3z" fill="currentColor"/></symbol>
+  <symbol id="i-audio" viewBox="0 0 24 24"><path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 10v4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-subs" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M7 12h6M7 16h10M16 12h1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="9" cy="10" r="2" fill="currentColor"/><path d="M3 18l6-6 4 4 3-3 5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+  <symbol id="i-history" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 1 2.3 5.6M4 12V6m0 6h6M12 8v4l3 2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M20 20l-3.8-3.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 3h-15zM10 21a2.2 2.2 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.5 4.5l1.4 1.4M18.1 18.1l1.4 1.4M19.5 4.5l-1.4 1.4M5.9 18.1l-1.4 1.4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+  <symbol id="i-collapse" viewBox="0 0 24 24"><path d="M14 5l-7 7 7 7M20 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+  <symbol id="i-scissors" viewBox="0 0 24 24"><circle cx="6" cy="7" r="3" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="6" cy="17" r="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8.5 9L20 19M8.5 15L20 5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-compress" viewBox="0 0 24 24"><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-paste" viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="9" y="2" width="6" height="4" rx="1" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z" fill="currentColor"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M7 4h4v16H7zM13 4h4v16h-4z" fill="currentColor"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-retry" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 12V6m0 6h-6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 19V5m0 0l-6 6m6-6l6 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 5v14m0 0l6-6m-6 6l-6-6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M4 12.5l5 5L20 6.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+</svg>
+
+<div id="app">
+  <!-- ============ SIDEBAR ============ -->
+  <aside id="sidebar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">M</div>
+      <div class="brand-text">
+        <div class="brand-name">Miraj Media Toolkit</div>
+        <div class="brand-sub">Download &amp; edit media</div>
+      </div>
+      <button id="collapseBtn" class="icon-btn" title="Collapse sidebar" aria-label="Collapse sidebar">
+        <svg class="ic"><use href="#i-collapse"/></svg>
+      </button>
+    </div>
+    <nav id="mainNav" aria-label="Main">
+      <div class="nav-label" aria-hidden="true">Menu</div>
+      <button class="nav-item active" data-nav="home"><svg class="ic"><use href="#i-home"/></svg><span>Home</span></button>
+      <button class="nav-item" data-nav="downloader"><svg class="ic"><use href="#i-download"/></svg><span>Downloader</span></button>
+      <button class="nav-item" data-nav="queue"><svg class="ic"><use href="#i-queue"/></svg><span>Queue</span><span class="nav-badge" id="queueBadge" hidden>0</span></button>
+      <button class="nav-item" data-nav="video"><svg class="ic"><use href="#i-video"/></svg><span>Video Tools</span></button>
+      <button class="nav-item" data-nav="audio"><svg class="ic"><use href="#i-audio"/></svg><span>Audio Tools</span></button>
+      <button class="nav-item" data-nav="subs"><svg class="ic"><use href="#i-subs"/></svg><span>Subtitles &amp; Transcript</span></button>
+      <button class="nav-item" data-nav="image"><svg class="ic"><use href="#i-image"/></svg><span>Thumbnail &amp; Image</span></button>
+      <button class="nav-item" data-nav="history"><svg class="ic"><use href="#i-history"/></svg><span>Download History</span></button>
+      <button class="nav-item" data-nav="settings"><svg class="ic"><use href="#i-settings"/></svg><span>Settings</span></button>
+    </nav>
+    <div class="sidebar-bottom">
+      <div class="side-stat">
+        <div class="side-stat-label">Storage</div>
+        <div class="mini-bar"><div id="sideStorageBar" class="mini-bar-fill"></div></div>
+        <div class="side-stat-value" id="sideStorageText">—</div>
+      </div>
+      <div class="side-stat-row">
+        <span>Active</span><strong id="sideActiveCount">0</strong>
+      </div>
+      <div class="side-stat-row muted">
+        <span>Version</span><span id="sideVersion">—</span>
+      </div>
+    </div>
+  </aside>
+  <div id="sidebarScrim" hidden></div>
+
+  <!-- ============ MAIN ============ -->
+  <div id="mainWrap">
+    <header id="topbar">
+      <button id="mobileNavBtn" class="icon-btn only-mobile" aria-label="Menu"><svg class="ic"><use href="#i-queue"/></svg></button>
+      <h1 id="pageTitle">Home</h1>
+      <div class="topbar-search">
+        <svg class="ic"><use href="#i-search"/></svg>
+        <input id="globalSearch" type="search" placeholder="Search history &amp; queue (Ctrl+K)" aria-label="Search history and queue">
+      </div>
+      <div class="topbar-actions">
+        <button id="activeIndicator" class="pill-btn" title="View active tasks" hidden>
+          <span class="pulse-dot"></span><span id="activeIndicatorText">0</span>
+        </button>
+        <button id="notifToggle" class="icon-btn" title="Notifications" aria-label="Toggle notifications" aria-pressed="false">
+          <svg class="ic"><use href="#i-bell"/></svg>
+        </button>
+        <button id="themeToggle" class="icon-btn" title="Toggle theme" aria-label="Toggle theme">
+          <svg class="ic" id="themeIcon"><use href="#i-moon"/></svg>
+        </button>
+        <button id="settingsShortcut" class="icon-btn" title="Settings" aria-label="Settings">
+          <svg class="ic"><use href="#i-settings"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <main id="content">
+
+    <!-- ============ HOME ============ -->
+    <section class="page active" id="page-home">
+      <div class="greeting">
+        <p class="greeting-line">Welcome back</p>
+        <h2 class="greeting-title">What will you download today?</h2>
+      </div>
+      <div class="card hero-card">
+        <h2>Quick Download</h2>
+        <p class="muted">Paste a video or playlist URL — YouTube, Facebook, Instagram, TikTok, Pinterest and other yt-dlp supported sites.</p>
+        <div class="url-row">
+          <input id="homeUrl" type="url" placeholder="Paste video or playlist URL here…" autocomplete="off">
+          <button class="btn primary" id="homeAnalyzeBtn">Analyze</button>
+          <button class="btn" id="homePasteBtn"><svg class="ic"><use href="#i-paste"/></svg> Paste</button>
+        </div>
+        <div class="field-error" id="homeUrlError" hidden></div>
+      </div>
+
+      <div class="stat-tiles">
+        <div class="stat-tile tile-active">
+          <div class="card-head"><div class="stat-head"><span class="icon-chip chip-teal"><svg class="ic"><use href="#i-download"/></svg></span><h2>Active Downloads</h2></div><button class="btn small tile-btn" data-goto="queue">Queue</button></div>
+          <div id="homeActive"><div class="empty">No active downloads</div></div>
+        </div>
+        <div class="stat-tile tile-storage">
+          <div class="card-head"><div class="stat-head"><span class="icon-chip chip-orange"><svg class="ic"><use href="#i-folder"/></svg></span><h2>Storage Overview</h2></div></div>
+          <div id="homeStorage"><div class="empty">Loading…</div></div>
+        </div>
+        <div class="stat-tile tile-recent">
+          <div class="card-head"><div class="stat-head"><span class="icon-chip chip-purple"><svg class="ic"><use href="#i-history"/></svg></span><h2>Recent Downloads</h2></div><button class="btn small tile-btn" data-goto="history">View all</button></div>
+          <div id="homeRecent"><div class="empty">Nothing downloaded yet</div></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Quick Actions</h2>
+        <div class="quick-grid">
+          <button class="quick-action" data-goto="downloader" data-mode="video"><svg class="ic lg"><use href="#i-video"/></svg><span>Video Download</span><small>Save a video from a link</small></button>
+          <button class="quick-action" data-goto="downloader" data-mode="audio"><svg class="ic lg"><use href="#i-audio"/></svg><span>Audio Download</span><small>Extract MP3 / M4A audio</small></button>
+          <button class="quick-action" data-goto="video" data-focus="trimCard"><svg class="ic lg"><use href="#i-scissors"/></svg><span>Extract Clips</span><small>Trim segments from a video</small></button>
+          <button class="quick-action" data-goto="video" data-focus="compressCard"><svg class="ic lg"><use href="#i-compress"/></svg><span>Compress Video</span><small>Reduce file size</small></button>
+          <button class="quick-action" data-goto="image" data-focus="thumbCard"><svg class="ic lg"><use href="#i-image"/></svg><span>Thumbnail</span><small>Download a video thumbnail</small></button>
+          <button class="quick-action" data-goto="subs"><svg class="ic lg"><use href="#i-subs"/></svg><span>Subtitles / Transcript</span><small>Download or edit captions</small></button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ DOWNLOADER ============ -->
+    <section class="page" id="page-downloader">
+      <div class="card">
+        <div class="step-head"><span class="step-pill">Step 1</span><h2>Paste a link and analyze</h2></div>
+        <div class="url-row">
+          <input id="dlUrl" type="url" placeholder="Video or playlist URL…" autocomplete="off">
+          <button class="btn primary" id="dlAnalyzeBtn">Analyze</button>
+          <button class="btn" id="dlPasteBtn"><svg class="ic"><use href="#i-paste"/></svg> Paste</button>
+        </div>
+        <div class="field-error" id="dlUrlError" hidden></div>
+        <div id="dlAnalyzeState"></div>
+
+        <div id="dlResult" hidden>
+          <div class="media-head">
+            <img id="dlThumb" class="media-thumb" alt="">
+            <div class="media-meta">
+              <h3 id="dlTitle"></h3>
+              <div class="muted" id="dlChannel"></div>
+              <div class="chip-row" id="dlChips"></div>
+            </div>
+          </div>
+
+          <div id="dlPreviewWrap" class="preview-wrap" hidden>
+            <div id="dlPreviewBox"></div>
+            <div class="muted small" id="dlPreviewNote"></div>
+          </div>
+
+          <div class="step-head step-block"><span class="step-pill">Step 2</span><h2>Choose quality and clips</h2></div>
+
+          <div class="preset-row">
+            <span class="muted small">Export presets:</span>
+            <button class="btn small" data-preset="youtube">YouTube</button>
+            <button class="btn small" data-preset="shorts">Shorts</button>
+            <button class="btn small" data-preset="reels">Reels</button>
+            <button class="btn small" data-preset="tiktok">TikTok</button>
+            <button class="btn small" data-preset="general">General</button>
+          </div>
+
+          <div class="form-grid">
+            <label>Quality
+              <select id="dlQuality"></select>
+            </label>
+            <label>Video format
+              <select id="dlFormat"><option value="mp4">MP4</option><option value="mkv">MKV</option></select>
+            </label>
+            <label>Audio format (audio-only)
+              <select id="dlAudioFormat"><option value="mp3">MP3</option><option value="m4a">M4A</option></select>
+            </label>
+            <label>Subtitle language
+              <select id="dlSubLang"><option value="">None</option></select>
+            </label>
+            <label>Save location
+              <span class="browse-row"><input id="dlSaveDir" type="text" placeholder="Default folder"><button type="button" class="btn small browse-btn" data-browse-for="dlSaveDir">📁 Browse</button></span>
+            </label>
+          </div>
+
+          <details class="advanced">
+            <summary>Advanced options</summary>
+            <div class="form-grid">
+              <label>Speed limit (KB/s, 0 = unlimited)
+                <input id="dlSpeedLimit" type="number" min="0" step="50" value="0">
+              </label>
+            </div>
+          <div class="check-grid">
+            <label class="check"><input type="checkbox" id="dlVertical"> Vertical 9:16</label>
+            <label class="check"><input type="checkbox" id="dlEmbedSubs"> Embed subtitles</label>
+            <label class="check"><input type="checkbox" id="dlEmbedMeta" checked> Embed metadata</label>
+            <label class="check"><input type="checkbox" id="dlMakeGif"> Make GIF</label>
+          </div>
+          <div class="form-grid" id="dlGifOpts" hidden>
+            <label>GIF FPS <input id="dlGifFps" type="number" min="1" max="30" value="12"></label>
+            <label>GIF width (px) <input id="dlGifWidth" type="number" min="120" step="40" value="480"></label>
+          </div>
+          </details>
+
+          <div class="subcard">
+            <div class="card-head">
+              <h3>Segments <span class="muted small">(empty = full video)</span></h3>
+              <button class="btn small" id="dlAddSegment"><svg class="ic"><use href="#i-plus"/></svg> Add segment</button>
+            </div>
+            <div id="dlSegments"></div>
+            <div id="dlChapters"></div>
+          </div>
+
+          <div class="step-head step-block"><span class="step-pill">Step 3</span><h2>Start the download</h2></div>
+          <div class="filename-preview" id="dlFilenamePreview"></div>
+          <div class="action-row">
+            <button class="btn primary big" id="dlDownloadBtn"><svg class="ic"><use href="#i-download"/></svg> Download</button>
+            <button class="btn" id="dlOpenSaveDir"><svg class="ic"><use href="#i-folder"/></svg> Open folder</button>
+          </div>
+          <div id="dlProgress"></div>
+        </div>
+
+        <div id="dlPlaylist" hidden>
+          <div class="media-head">
+            <div class="media-meta">
+              <h3 id="plTitle"></h3>
+              <div class="muted" id="plCount"></div>
+            </div>
+          </div>
+          <div class="action-row wrap">
+            <button class="btn small" id="plSelectAll">Select all</button>
+            <button class="btn small" id="plSelectNone">Select none</button>
+            <label class="inline-label">Quality
+              <select id="plQuality">
+                <option>Best</option><option>2160p</option><option>1440p</option><option>1080p</option>
+                <option>720p</option><option>480p</option><option>360p</option><option>Audio MP3</option>
+              </select>
+            </label>
+            <button class="btn primary" id="plDownloadBtn">Download selected</button>
+          </div>
+          <div id="plEntries" class="playlist-list"></div>
+          <div id="plProgress"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Multi-link Queue</h2>
+        <p class="muted">One URL per line; all are queued.</p>
+        <textarea id="multiUrls" rows="5" placeholder="https://…&#10;https://…"></textarea>
+        <div class="form-grid">
+          <label>Quality
+            <select id="multiQuality">
+              <option>Best</option><option>2160p</option><option>1440p</option><option>1080p</option>
+              <option>720p</option><option>480p</option><option>360p</option><option>Audio MP3</option>
+            </select>
+          </label>
+          <label>Format
+            <select id="multiFormat"><option value="mp4">MP4</option><option value="mkv">MKV</option></select>
+          </label>
+        </div>
+        <div class="action-row">
+          <button class="btn primary" id="multiQueueBtn">Add to queue</button>
+          <span class="muted small" id="multiStatus"></span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ QUEUE ============ -->
+    <section class="page" id="page-queue">
+      <div class="card">
+        <div class="card-head">
+          <h2>Download Queue</h2>
+          <button class="btn small ghost" id="queueRefresh"><svg class="ic"><use href="#i-retry"/></svg> Refresh</button>
+        </div>
+        <div class="form-grid compact">
+          <label>Concurrency
+            <input id="queueConcurrency" type="number" min="1" max="10" value="2">
+          </label>
+          <label>Speed limit (KB/s)
+            <input id="queueSpeedLimit" type="number" min="0" step="50" value="0">
+          </label>
+          <div class="align-end"><button class="btn" id="queueApplySettings">Apply</button></div>
+        </div>
+        <div id="queueList"><div class="empty">Queue is empty</div></div>
+      </div>
+    </section>
+
+    <!-- ============ VIDEO TOOLS ============ -->
+    <section class="page" id="page-video">
+      <div class="card">
+        <h2>Import Video</h2>
+        <div class="dropzone" id="videoDrop">
+          <svg class="ic lg"><use href="#i-video"/></svg>
+          <div>Drop a video file here or click to browse</div>
+          <input type="file" id="videoFileInput" accept="video/*,.mkv,.mov,.webm" hidden>
+        </div>
+        <div class="url-row">
+          <input id="videoPathInput" type="text" placeholder="Or type a file path…">
+          <button class="btn" id="videoPathBtn">Load</button>
+        </div>
+        <div id="videoFileInfo" class="file-info" hidden></div>
+        <div class="preview-wrap" id="videoPreviewWrap" hidden>
+          <video id="videoPreview" controls preload="metadata"></video>
+        </div>
+        <div class="muted small" id="videoProbeInfo"></div>
+      </div>
+
+      <div class="card" id="trimCard">
+        <h2>Trimmer &amp; Clip Extractor</h2>
+        <div class="timeline-controls">
+          <button class="btn small" id="trimPlayBtn"><svg class="ic"><use href="#i-play"/></svg> Play/Pause</button>
+          <button class="btn small" id="trimFrameBack">◂ Frame −</button>
+          <button class="btn small" id="trimFrameFwd">Frame + ▸</button>
+          <span class="time-readout" id="trimCurrentTime">0:00.0 / 0:00</span>
+        </div>
+        <label class="slider-label">Start <span id="trimStartLabel">0:00</span>
+          <input type="range" id="trimStartRange" min="0" max="100" step="0.1" value="0">
+        </label>
+        <label class="slider-label">End <span id="trimEndLabel">0:00</span>
+          <input type="range" id="trimEndRange" min="0" max="100" step="0.1" value="100">
+        </label>
+        <div class="form-grid">
+          <label>Start (min:sec) <input id="trimStart" type="text" value="0:00"></label>
+          <label>End (min:sec) <input id="trimEnd" type="text" value="0:10"></label>
+          <label>Clip name <input id="trimName" type="text" placeholder="clip-1"></label>
+          <label>Format
+            <select id="trimFormat"><option value="mp4">MP4</option><option value="mkv">MKV</option><option value="webm">WebM</option><option value="mov">MOV</option></select>
+          </label>
+        </div>
+        <div class="action-row wrap">
+          <button class="btn small" id="trimSetStart">Set start</button>
+          <button class="btn small" id="trimSetEnd">Set end</button>
+          <button class="btn small" id="trimPlaySegment">Play segment</button>
+          <button class="btn" id="trimAddSegment"><svg class="ic"><use href="#i-plus"/></svg> Add segment</button>
+          <button class="btn primary" id="trimExportBtn">Export segments</button>
+        </div>
+        <div id="trimSegmentList"></div>
+        <div id="trimProgress"></div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card" id="cropCard">
+          <h2>Aspect Ratio Crop</h2>
+          <div class="chip-btn-row" id="cropRatios">
+            <button class="btn small" data-ratio="16:9">16:9</button>
+            <button class="btn small active" data-ratio="9:16">9:16</button>
+            <button class="btn small" data-ratio="1:1">1:1</button>
+            <button class="btn small" data-ratio="4:5">4:5</button>
+          </div>
+          <div class="form-grid">
+            <label>Mode
+              <select id="cropMode">
+                <option value="fill">Fill (crop)</option>
+                <option value="fit">Fit (letterbox)</option>
+                <option value="blur">Blur background</option>
+              </select>
+            </label>
+            <label>Position X <span id="cropPosXLabel">50%</span>
+              <input type="range" id="cropPosX" min="0" max="100" value="50">
+            </label>
+            <label>Position Y <span id="cropPosYLabel">50%</span>
+              <input type="range" id="cropPosY" min="0" max="100" value="50">
+            </label>
+          </div>
+          <div class="crop-preview" id="cropPreview">
+            <video id="cropBlurVideo" muted loop playsinline hidden></video>
+            <video id="cropVideo" muted loop playsinline></video>
+            <div class="empty" id="cropEmpty">Load a video to preview</div>
+          </div>
+          <div class="action-row"><button class="btn primary" id="cropBtn">Export crop</button></div>
+          <div id="cropProgress"></div>
+        </div>
+
+        <div class="card" id="compressCard">
+          <h2>Compressor</h2>
+          <div class="form-grid">
+            <label>Preset
+              <select id="compPreset">
+                <option value="high">High quality</option>
+                <option value="balanced" selected>Balanced</option>
+                <option value="small">Small size</option>
+                <option value="tiny">Tiny (WhatsApp)</option>
+              </select>
+            </label>
+            <label>Resolution
+              <select id="compResolution">
+                <option value="">Original</option><option value="2160">2160p</option><option value="1440">1440p</option>
+                <option value="1080">1080p</option><option value="720">720p</option><option value="480">480p</option><option value="360">360p</option>
+              </select>
+            </label>
+            <label>Bitrate (kbps, optional)
+              <input id="compBitrate" type="number" min="0" step="100" placeholder="auto">
+            </label>
+            <label>Format
+              <select id="compFormat"><option value="mp4">MP4</option><option value="mkv">MKV</option><option value="webm">WebM</option></select>
+            </label>
+          </div>
+          <div class="size-compare" id="compSizeInfo">Before: —</div>
+          <div class="action-row"><button class="btn primary" id="compressBtn">Compress</button></div>
+          <div id="compressProgress"></div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h2>Merger</h2>
+          <p class="muted small">Join multiple videos; mixed formats may re-encode.</p>
+          <div class="dropzone small-drop" id="mergeDrop">
+            <div>Drop videos or click</div>
+            <input type="file" id="mergeFileInput" accept="video/*,.mkv,.mov,.webm" multiple hidden>
+          </div>
+          <div class="url-row">
+            <input id="mergePathInput" type="text" placeholder="Add file path…">
+            <button class="btn" id="mergePathBtn">Add</button>
+          </div>
+          <div id="mergeList"></div>
+          <div class="form-grid">
+            <label>Format
+              <select id="mergeFormat"><option value="mp4">MP4</option><option value="mkv">MKV</option><option value="webm">WebM</option></select>
+            </label>
+            <div class="align-end muted small" id="mergeTotal"></div>
+          </div>
+          <div class="action-row"><button class="btn primary" id="mergeBtn">Merge</button></div>
+          <div id="mergeProgress"></div>
+        </div>
+
+        <div class="card">
+          <h2>Frame &amp; Contact Sheet</h2>
+          <div class="form-grid">
+            <label>Frame time (min:sec) <input id="frameTime" type="text" value="0:01"></label>
+            <label>Format
+              <select id="frameFormat"><option value="png">PNG</option><option value="jpg">JPG</option></select>
+            </label>
+          </div>
+          <div class="action-row wrap">
+            <button class="btn small" id="frameUseCurrent">Use current time</button>
+            <button class="btn primary" id="frameBtn">Extract frame</button>
+          </div>
+          <div id="frameProgress"></div>
+          <hr class="sep">
+          <div class="form-grid">
+            <label>Frame count <input id="sheetCount" type="number" min="2" max="60" value="12"></label>
+            <label>Thumb width <input id="sheetWidth" type="number" min="80" step="40" value="320"></label>
+          </div>
+          <label class="check"><input type="checkbox" id="sheetLabels" checked> Timestamp labels</label>
+          <div class="action-row"><button class="btn primary" id="sheetBtn">Make contact sheet</button></div>
+          <div id="sheetProgress"></div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h2>Video to GIF</h2>
+          <div class="form-grid">
+            <label>Start <input id="gifStart" type="text" value="0:00"></label>
+            <label>End <input id="gifEnd" type="text" value="0:05"></label>
+            <label>FPS <input id="gifFps" type="number" min="1" max="30" value="12"></label>
+            <label>Width (px) <input id="gifWidth" type="number" min="120" step="40" value="480"></label>
+          </div>
+          <div class="action-row"><button class="btn primary" id="gifBtn">Make GIF</button></div>
+          <div id="gifProgress"></div>
+        </div>
+
+        <div class="card">
+          <h2>Convert / FPS / Speed / Audio</h2>
+          <div class="form-grid">
+            <label>Format
+              <select id="convFormat">
+                <option value="mp4">MP4</option><option value="mkv">MKV</option><option value="webm">WebM</option>
+                <option value="mov">MOV</option><option value="mp3">MP3 (extract audio)</option><option value="m4a">M4A (audio)</option>
+                <option value="wav">WAV (audio)</option>
+              </select>
+            </label>
+            <label>FPS (optional) <input id="convFps" type="number" min="1" max="120" placeholder="original"></label>
+            <label>Speed
+              <select id="convSpeed">
+                <option value="0.25">0.25×</option><option value="0.5">0.5×</option>
+                <option value="1" selected>1× (normal)</option><option value="1.5">1.5×</option>
+                <option value="2">2×</option><option value="4">4×</option>
+              </select>
+            </label>
+          </div>
+          <div class="action-row"><button class="btn primary" id="convertBtn">Convert</button></div>
+          <div id="convertProgress"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Workflow Utilities</h2>
+        <div class="grid-3">
+          <div class="subcard">
+            <h3>Project Folders</h3>
+            <label>Project name <input id="projName" type="text" placeholder="My_Project"></label>
+            <label>Base folder <span class="browse-row"><input id="projBase" type="text" placeholder="Default"><button type="button" class="btn small browse-btn" data-browse-for="projBase">📁 Browse</button></span></label>
+            <label>Folders (one per line)
+              <textarea id="projFolders" rows="9">01_Footage
+02_Audio
+03_Music_SFX
+04_Graphics
+05_Images
+06_Subtitles
+07_Project_Files
+08_Exports
+09_References</textarea>
+            </label>
+            <button class="btn primary" id="projBtn">Create folders</button>
+            <div id="projProgress"></div>
+          </div>
+          <div class="subcard">
+            <h3>Bulk Rename</h3>
+            <label>File paths (one per line)
+              <textarea id="renamePaths" rows="4" placeholder="/path/to/file1.mp4&#10;/path/to/file2.mp4"></textarea>
+            </label>
+            <div class="form-grid">
+              <label>Prefix <input id="renamePrefix" type="text"></label>
+              <label>Suffix <input id="renameSuffix" type="text"></label>
+              <label>Find <input id="renameFind" type="text"></label>
+              <label>Replace <input id="renameReplace" type="text"></label>
+            </div>
+            <label class="check"><input type="checkbox" id="renameNumbering"> Sequential numbering</label>
+            <button class="btn primary" id="renameBtn">Rename</button>
+            <div id="renameProgress"></div>
+          </div>
+          <div class="subcard">
+            <h3>Duplicate Finder</h3>
+            <label>Folder path <input id="dupDir" type="text" placeholder="/path/to/folder"></label>
+            <p class="muted small">Finds identical files by hash; deletes nothing.</p>
+            <button class="btn primary" id="dupBtn">Find duplicates</button>
+            <div id="dupProgress"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ AUDIO TOOLS ============ -->
+    <section class="page" id="page-audio">
+      <div class="card">
+        <h2>Import Audio or Video</h2>
+        <div class="dropzone" id="audioDrop">
+          <svg class="ic lg"><use href="#i-audio"/></svg>
+          <div>Drop an audio or video file or click</div>
+          <input type="file" id="audioFileInput" accept="audio/*,video/*,.mkv,.mov,.webm,.m4a,.wav,.flac" hidden>
+        </div>
+        <div class="url-row">
+          <input id="audioPathInput" type="text" placeholder="Or a file path…">
+          <button class="btn" id="audioPathBtn">Load</button>
+        </div>
+        <div id="audioFileInfo" class="file-info" hidden></div>
+        <audio id="audioPreview" controls hidden></audio>
+        <div class="muted small" id="audioProbeInfo"></div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h2>Audio Extractor</h2>
+          <label>Format
+            <select id="audioExtractFormat"><option value="mp3">MP3</option><option value="m4a">M4A</option><option value="wav">WAV</option></select>
+          </label>
+          <div class="action-row"><button class="btn primary" id="audioExtractBtn">Extract audio</button></div>
+          <div id="audioExtractProgress"></div>
+        </div>
+        <div class="card">
+          <h2>Audio Cutter</h2>
+          <div class="form-grid">
+            <label>Start <input id="audioCutStart" type="text" value="0:00"></label>
+            <label>End <input id="audioCutEnd" type="text" value="0:30"></label>
+            <label>Format
+              <select id="audioCutFormat"><option value="mp3">MP3</option><option value="m4a">M4A</option><option value="wav">WAV</option></select>
+            </label>
+          </div>
+          <div class="action-row wrap">
+            <button class="btn small" id="audioCutSetStart">Set start</button>
+            <button class="btn small" id="audioCutSetEnd">Set end</button>
+            <button class="btn primary" id="audioCutBtn">Cut</button>
+          </div>
+          <div id="audioCutProgress"></div>
+        </div>
+        <div class="card">
+          <h2>Loudness Normalize</h2>
+          <p class="muted small">EBU R128 loudnorm — Consistent loudness across videos.</p>
+          <div class="action-row"><button class="btn primary" id="loudnormBtn">Normalize</button></div>
+          <div id="loudnormProgress"></div>
+        </div>
+        <div class="card">
+          <h2>Silence Detection</h2>
+          <p class="muted small">Lists silent ranges with timestamps.</p>
+          <div class="action-row"><button class="btn primary" id="silenceBtn">Detect silence</button></div>
+          <div id="silenceProgress"></div>
+          <div id="silenceResult"></div>
+        </div>
+        <div class="card">
+          <h2>Noise Reduction</h2>
+          <p class="muted small">Light denoise; original untouched.</p>
+          <div class="action-row"><button class="btn primary" id="denoiseBtn">Denoise</button></div>
+          <div id="denoiseProgress"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ SUBTITLES & TRANSCRIPT ============ -->
+    <section class="page" id="page-subs">
+      <div class="grid-2">
+        <div class="card">
+          <h2>Subtitle Download</h2>
+          <div class="url-row">
+            <input id="subUrl" type="url" placeholder="Video URL…">
+            <button class="btn" id="subAnalyzeBtn">Check languages</button>
+          </div>
+          <label>Language
+            <select id="subLang"><option value="">Analyze first</option></select>
+          </label>
+          <div class="action-row wrap">
+            <button class="btn primary" id="subDownloadBtn">Download .srt</button>
+            <span class="muted small">For subtitles with the video, use the Downloader.</span>
+          </div>
+          <div id="subDownloadProgress"></div>
+        </div>
+
+        <div class="card">
+          <h2>Transcript</h2>
+          <div class="url-row">
+            <input id="transcriptUrl" type="url" placeholder="Video URL…">
+            <button class="btn primary" id="transcriptBtn">Get transcript</button>
+          </div>
+          <div class="muted small" id="transcriptMeta"></div>
+          <textarea id="transcriptText" rows="10" placeholder="Transcript will appear here…" readonly></textarea>
+          <div class="action-row wrap">
+            <button class="btn" id="transcriptDownloadBtn">Download .txt</button>
+            <button class="btn" id="transcriptCopyBtn">Copy</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Subtitle Editor</h2>
+        <div class="dropzone small-drop" id="srtDrop">
+          <div>Drop an .srt file, click, or paste below</div>
+          <input type="file" id="srtFileInput" accept=".srt,text/plain" hidden>
+        </div>
+        <textarea id="srtPaste" rows="5" placeholder="Paste SRT text…"></textarea>
+        <div class="action-row wrap">
+          <button class="btn" id="srtLoadBtn">Load cues</button>
+          <label class="inline-label">Shift (s)
+            <input id="srtShift" type="number" step="0.1" value="0">
+          </label>
+          <button class="btn" id="srtShiftBtn">Apply shift</button>
+          <button class="btn" id="srtAddCue"><svg class="ic"><use href="#i-plus"/></svg> Add cue</button>
+          <button class="btn primary" id="srtExportBtn">Export .srt</button>
+        </div>
+        <div id="cueList" class="cue-list"><div class="empty">No cues loaded</div></div>
+      </div>
+
+      <div class="card">
+        <h2>Burn-in Subtitles</h2>
+        <div class="form-grid">
+          <label>Video path <input id="burnVideoPath" type="text" placeholder="/path/to/video.mp4"></label>
+          <label>SRT path (optional) <input id="burnSrtPath" type="text" placeholder="/path/to/subs.srt"></label>
+          <label>Font size <input id="burnFontSize" type="number" min="10" max="72" value="24"></label>
+          <label>Position
+            <select id="burnPosition"><option value="bottom">Bottom</option><option value="top">Top</option><option value="middle">Middle</option></select>
+          </label>
+        </div>
+        <label>Or SRT text
+          <textarea id="burnSrtText" rows="4" placeholder="Leave empty to use the editor cues above"></textarea>
+        </label>
+        <div class="action-row"><button class="btn primary" id="burnBtn">Burn in</button></div>
+        <div id="burnProgress"></div>
+      </div>
+    </section>
+
+    <!-- ============ THUMBNAIL & IMAGE ============ -->
+    <section class="page" id="page-image">
+      <div class="card" id="thumbCard">
+        <h2>Thumbnail Downloader</h2>
+        <div class="url-row">
+          <input id="thumbUrl" type="url" placeholder="Video URL…">
+          <button class="btn" id="thumbPreviewBtn">Preview</button>
+          <button class="btn primary" id="thumbDownloadBtn"><svg class="ic"><use href="#i-download"/></svg> Download</button>
+        </div>
+        <div id="thumbResult"></div>
+        <div class="action-row wrap">
+          <button class="btn" data-goto="video" data-focus="trimCard">Frame-to-image (Video Tools)</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Import Images</h2>
+        <div class="dropzone" id="imageDrop">
+          <svg class="ic lg"><use href="#i-image"/></svg>
+          <div>Drop images (multiple) or click</div>
+          <input type="file" id="imageFileInput" accept="image/*" multiple hidden>
+        </div>
+        <div class="url-row">
+          <input id="imagePathInput" type="text" placeholder="Or add an image path…">
+          <button class="btn" id="imagePathBtn">Add</button>
+        </div>
+        <div id="imageList" class="image-list"></div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h2>Compress / Resize / Convert</h2>
+          <div class="form-grid">
+            <label>Operation
+              <select id="imgOp">
+                <option value="compress">Compress</option>
+                <option value="resize">Resize</option>
+                <option value="convert">Convert</option>
+              </select>
+            </label>
+            <label>Width (px, for resize) <input id="imgWidth" type="number" min="16" step="10" placeholder="1920"></label>
+            <label>Quality (1–100) <input id="imgQuality" type="number" min="1" max="100" value="85"></label>
+            <label>Format
+              <select id="imgFormat"><option value="jpg">JPG</option><option value="png">PNG</option><option value="webp">WebP</option></select>
+            </label>
+          </div>
+          <div class="action-row"><button class="btn primary" id="imgProcessBtn">Process images</button></div>
+          <div id="imgProgress"></div>
+        </div>
+
+        <div class="card">
+          <h2>Color Palette</h2>
+          <p class="muted small">Dominant colors from the first imported image.</p>
+          <div class="action-row"><button class="btn primary" id="paletteBtn">Extract palette</button></div>
+          <div id="paletteProgress"></div>
+          <div id="paletteResult" class="swatch-row"></div>
+        </div>
+
+        <div class="card">
+          <h2>Image Metadata</h2>
+          <p class="muted small">Info for the first imported image.</p>
+          <div class="action-row"><button class="btn primary" id="imgMetaBtn">View metadata</button></div>
+          <div id="imgMetaProgress"></div>
+          <div id="imgMetaResult"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ HISTORY ============ -->
+    <section class="page" id="page-history">
+      <div class="card">
+        <div class="card-head">
+          <h2>Download History</h2>
+          <button class="btn small ghost" id="historyRefresh"><svg class="ic"><use href="#i-retry"/></svg> Refresh</button>
+        </div>
+        <div class="form-grid compact">
+          <label>Search <input id="historySearch" type="search" placeholder="Title or file…"></label>
+          <label>Status
+            <select id="historyStatusFilter">
+              <option value="">All</option><option value="done">Done</option>
+              <option value="error">Error</option><option value="downloading">Downloading</option>
+            </select>
+          </label>
+          <label>Sort
+            <select id="historySort">
+              <option value="date-desc">Newest first</option>
+              <option value="date-asc">Oldest first</option>
+              <option value="size-desc">Largest first</option>
+              <option value="title-asc">Title A–Z</option>
+            </select>
+          </label>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table" id="historyTable">
+            <thead><tr>
+              <th></th><th>Title</th><th>Date</th><th>Source</th>
+              <th>Quality</th><th>Size</th><th>Location</th>
+              <th>Status</th><th>Actions</th>
+            </tr></thead>
+            <tbody id="historyBody"><tr><td colspan="9" class="empty-cell">Loading…</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ SETTINGS ============ -->
+    <section class="page" id="page-settings">
+      <div class="card">
+        <h2>General</h2>
+        <div class="form-grid">
+          <label>Theme
+            <select id="setTheme"><option value="light">Light</option><option value="dark">Dark</option></select>
+          </label>
+          <label>Language
+            <select id="setLanguage">
+              <option value="en">English</option>
+            </select>
+          </label>
+        </div>
+        <label class="check"><input type="checkbox" id="setNotifications"> Notify when jobs finish</label>
+      </div>
+
+      <div class="card">
+        <h2>Downloads</h2>
+        <div class="form-grid">
+          <label>Download folder <span class="browse-row"><input id="setDownloadDir" type="text"><button type="button" class="btn small browse-btn" data-browse-for="setDownloadDir">📁 Browse</button></span></label>
+          <label>Concurrency <input id="setConcurrency" type="number" min="1" max="10"></label>
+          <label>Default quality
+            <select id="setDefaultQuality">
+              <option>Best</option><option>2160p</option><option>1440p</option><option>1080p</option>
+              <option>720p</option><option>480p</option><option>360p</option><option>Audio MP3</option>
+            </select>
+          </label>
+          <label>Default format
+            <select id="setDefaultFormat"><option value="mp4">MP4</option><option value="mkv">MKV</option></select>
+          </label>
+          <label>Speed limit (KB/s, 0 = unlimited) <input id="setSpeedLimit" type="number" min="0" step="50"></label>
+          <label>Duplicate handling
+            <select id="setDuplicate">
+              <option value="rename">Save with new name</option>
+              <option value="skip">Skip</option>
+              <option value="overwrite">Overwrite</option>
+            </select>
+          </label>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Processing &amp; Storage</h2>
+        <div class="form-grid">
+          <label>Export folder <span class="browse-row"><input id="setExportDir" type="text"><button type="button" class="btn small browse-btn" data-browse-for="setExportDir">📁 Browse</button></span></label>
+          <label>Temp folder <span class="browse-row"><input id="setTempDir" type="text"><button type="button" class="btn small browse-btn" data-browse-for="setTempDir">📁 Browse</button></span></label>
+          <label>Hardware acceleration
+            <select id="setHwAccel">
+              <option value="auto">Auto</option><option value="none">Off</option>
+              <option value="videotoolbox">VideoToolbox (Mac)</option><option value="nvenc">NVENC (NVIDIA)</option>
+              <option value="qsv">QuickSync (Intel)</option>
+            </select>
+          </label>
+        </div>
+        <div id="settingsStorage" class="muted small">Loading storage…</div>
+      </div>
+
+      <div class="action-row">
+        <button class="btn primary big" id="settingsSaveBtn">Save settings</button>
+        <button class="btn" id="settingsReloadBtn">Reload</button>
+        <span class="muted small" id="settingsStatus"></span>
+      </div>
+
+      <div class="card">
+        <h2>About</h2>
+        <p><strong>Miraj Media Toolkit</strong> — a local downloader and media-editing toolkit.</p>
+        <p class="muted">Version: <span id="aboutVersion">—</span></p>
+        <p class="muted small">Download only content you own or are authorized to use; respect platform terms.</p>
+        <p class="muted small">Keyboard shortcuts: Ctrl+K search · Ctrl+V paste &amp; analyze · Alt+1…9 navigation</p>
+      </div>
+    </section>
+
+    </main>
+  </div>
+</div>
+
+<!-- Confirm dialog -->
+<div id="confirmOverlay" class="overlay" hidden>
+  <div class="dialog" role="alertdialog" aria-modal="true" aria-labelledby="confirmTitle">
+    <h3 id="confirmTitle">Confirm</h3>
+    <p id="confirmMessage"></p>
+    <div class="action-row end">
+      <button class="btn" id="confirmCancel">Cancel</button>
+      <button class="btn danger" id="confirmOk">Yes, do it</button>
+    </div>
+  </div>
+</div>
+
+<div id="toastWrap" aria-live="polite"></div>
+
+<script src="https://www.youtube.com/iframe_api" async></script>
+<script src="/static/app.js"></script>
+</body>
+</html>
