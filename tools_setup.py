@@ -106,7 +106,54 @@ def _exe(tool):
     return tool + (".exe" if sys.platform.startswith("win") else "")
 
 
+def _bundled_bin_dirs():
+    """bin/ folders shipped INSIDE the packaged app (v3.2.3).
+
+    First-run downloading proved fragile (user's Mac: DNS failure
+    "nodename nor servname provided" fetching ffmpeg), so the
+    .exe/.app now bundle ffmpeg + ffprobe + Deno. Layouts:
+    onefile .exe -> sys._MEIPASS/bin; macOS .app datas ->
+    Contents/Frameworks/bin (Resources on some builds);
+    MIRAJ_RESOURCE_DIR is set by the launcher to the resolved
+    resource root. ZIP/script mode: bin/ next to this file.
+    """
+    dirs = []
+
+    def add(p):
+        if p:
+            p = Path(p)
+            if p not in dirs:
+                dirs.append(p)
+
+    res = os.environ.get("MIRAJ_RESOURCE_DIR")
+    if res:
+        add(Path(res) / "bin")
+        add(Path(res))
+    meipass = getattr(sys, "_MEIPASS", None)
+    if meipass:
+        add(Path(meipass) / "bin")
+        add(Path(meipass))
+    try:
+        exe_dir = Path(sys.executable).resolve().parent
+    except Exception:
+        exe_dir = None
+    if exe_dir is not None:
+        add(exe_dir / "bin")
+        add(exe_dir / "_internal" / "bin")
+        add(exe_dir.parent / "Frameworks" / "bin")  # macOS .app
+        add(exe_dir.parent / "Resources" / "bin")   # macOS .app
+        add(exe_dir.parent / "MacOS" / "bin")
+    here = Path(__file__).resolve().parent
+    add(here / "bin")
+    add(here)
+    return dirs
+
+
 def _candidates(tool):
+    """Search order (v3.2.3): bundled bin/ first, then app-data
+    bin/ (downloaded by older versions / ZIP bootstrap), then
+    registered extra dirs, then system PATH. Downloading is only
+    the last resort when none of these validate."""
     seen, out = set(), []
 
     def add(p):
@@ -116,16 +163,15 @@ def _candidates(tool):
                 seen.add(p)
                 out.append(p)
 
-    add(shutil.which(tool))
+    for d in _bundled_bin_dirs():
+        add(d / _exe(tool))
     add(bin_dir() / _exe(tool))
     add(data_dir() / _exe(tool))
     add(data_dir() / "bin" / _exe(tool))
     for d in EXTRA_DIRS:
         add(Path(d) / _exe(tool))
         add(Path(d) / "bin" / _exe(tool))
-    here = Path(__file__).resolve().parent
-    add(here / _exe(tool))
-    add(here / "bin" / _exe(tool))
+    add(shutil.which(tool))
     return out
 
 
@@ -159,11 +205,19 @@ def validate(path, tool):
     return ok, version
 
 
+_PREPPED = set()
+
+
 def find_tool(tool):
     """Path of a VALIDATED tool binary, or None. Never returns a
     partial/corrupt file."""
     for cand in _candidates(tool):
         if Path(cand).is_file():
+            if cand not in _PREPPED:
+                # PyInstaller datas may drop the exec bit; a
+                # quarantined .app can also taint bundled binaries.
+                _PREPPED.add(cand)
+                _make_executable(Path(cand))
             ok, _ = validate(cand, tool)
             if ok:
                 return cand
@@ -369,7 +423,7 @@ def _ensure():
                 + " automatically on this system — please install "
                 + " and ".join(unplannable) + " and restart the app")
         _set(status="downloading", percent=0.0, error=None,
-             message="Setting up tools… (first run only, ~120 MB)")
+             message="Setting up tools… (downloading missing tools)")
         log_line(f"[tools] setting up missing tools: {missing}")
         span = 100.0 / max(1, len(plan))
         for i, (tools, urls) in enumerate(plan):
