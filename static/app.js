@@ -164,6 +164,42 @@ async function uploadFiles(fileList) {
   }));
 }
 
+/* ================= tools setup banner ================= */
+let toolsPollTimer = null;
+async function pollToolsStatus() {
+  const banner = $("toolsBanner");
+  if (!banner) return;
+  let data;
+  try { data = await apiGet("/api/tools/status"); }
+  catch (e) { return; }  // server hiccup; next poll retries
+  const fill = $("toolsBannerFill");
+  const retry = $("toolsRetryBtn");
+  if (data.status === "ready") {
+    banner.hidden = true;
+    if (toolsPollTimer) { clearInterval(toolsPollTimer); toolsPollTimer = null; }
+    return;
+  }
+  banner.hidden = false;
+  banner.classList.toggle("error", data.status === "error");
+  $("toolsBannerTitle").textContent =
+    data.status === "error" ? "Tools setup failed" : "Setting up tools…";
+  $("toolsBannerMsg").textContent = data.message ||
+    "Downloading ffmpeg, ffprobe and Deno (first run only).";
+  if (fill) fill.style.width =
+    Math.max(0, Math.min(100, data.percent || 0)) + "%";
+  if (retry) retry.hidden = data.status !== "error";
+}
+function startToolsPolling() {
+  pollToolsStatus();
+  if (!toolsPollTimer) toolsPollTimer = setInterval(pollToolsStatus, 1500);
+  const retry = $("toolsRetryBtn");
+  if (retry) retry.addEventListener("click", async () => {
+    retry.hidden = true;
+    try { await apiPost("/api/tools/retry"); } catch (e) { /* poll shows state */ }
+    startToolsPolling();
+  });
+}
+
 /* ================= toast & confirm ================= */
 function toast(message, kind) {
   const wrap = $("toastWrap");
@@ -2477,6 +2513,7 @@ function init() {
   loadSettings();
   loadStorage();
   loadVersion();
+  startToolsPolling();
   loadHistory(true);
   refreshJobs();
   setInterval(refreshJobs, 2500);
