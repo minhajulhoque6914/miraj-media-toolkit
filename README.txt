@@ -18,6 +18,10 @@ WHAT IT DOES
 - Downloads are fast: parallel fragments + hardware
   acceleration (VideoToolbox on Mac, NVENC/QSV on Windows)
   when available.
+- MP4 downloads use QuickTime-compatible H.264 + AAC, so they
+  open in QuickTime Player / Premiere Pro. (YouTube's AV1/VP9
+  "best" streams do not.) For maximum resolution/codecs
+  (e.g. 2160p AV1), choose MKV format instead.
 
 The app runs on YOUR computer and opens in your browser at
 http://127.0.0.1:8765 — nothing is uploaded anywhere.
