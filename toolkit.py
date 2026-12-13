@@ -31,8 +31,52 @@ from fastapi.responses import FileResponse
 
 router = APIRouter()
 
-APP_DIR = Path(os.environ.get("MIRAJ_RESOURCE_DIR")
-               or getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
+
+def resource_candidates():
+    """Every place the bundled static/ folder may live, best first.
+
+    PyInstaller layouts differ: onefile .exe extracts to sys._MEIPASS;
+    macOS .app (onedir+BUNDLE) puts datas in Contents/Frameworks while
+    older/other builds use Contents/Resources; ZIP/script mode keeps
+    static/ next to the .py files. Never trust a single location.
+    """
+    cands = []
+    def add(p):
+        if p:
+            try:
+                p = Path(p)
+            except Exception:
+                return
+            if p not in cands:
+                cands.append(p)
+    add(os.environ.get("MIRAJ_RESOURCE_DIR"))
+    add(getattr(sys, "_MEIPASS", None))
+    try:
+        exe_dir = Path(sys.executable).resolve().parent
+    except Exception:
+        exe_dir = None
+    if exe_dir is not None:
+        add(exe_dir)
+        add(exe_dir / "_internal")
+        add(exe_dir.parent / "Resources")    # macOS .app Contents/Resources
+        add(exe_dir.parent / "Frameworks")   # macOS .app Contents/Frameworks
+        add(exe_dir.parent / "MacOS")
+    add(Path(__file__).resolve().parent)
+    add(Path.cwd())
+    return cands
+
+
+def resolve_resource_dir():
+    """First candidate containing static/index.html; else first candidate."""
+    cands = resource_candidates()
+    for c in cands:
+        if (c / "static" / "index.html").is_file():
+            return c
+        if c.name == "static" and (c / "index.html").is_file():
+            return c.parent
+    return cands[0] if cands else Path(__file__).resolve().parent
+
+APP_DIR = resolve_resource_dir()
 DATA_DIR = Path(os.environ.get("MIRAJ_DATA_DIR") or APP_DIR)
 try:
     DATA_DIR.mkdir(parents=True, exist_ok=True)
@@ -41,7 +85,7 @@ except Exception:
 SETTINGS_FILE = DATA_DIR / "settings.json"
 JOBS_FILE = DATA_DIR / "jobs.json"
 UPLOAD_DIR = DATA_DIR / "workspace_uploads"
-VERSION = "3.2.0"
+VERSION = "3.2.1"
 APP_NAME = "Miraj Media Toolkit"
 MAX_UPLOAD_BYTES = 2 * 1024 * 1024 * 1024  # 2 GB per file
 
