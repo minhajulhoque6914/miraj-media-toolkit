@@ -232,14 +232,41 @@ def validate_url(url: str) -> str:
     return url
 
 
-def format_selector(quality: str) -> str:
-    if quality == "Best":
-        return "bv*+ba/b"
+# QuickTime-compatible codecs for MP4: H.264 video (avc1/h264) +
+# AAC audio (mp4a/aac). YouTube "Best" otherwise picks AV1/VP9 +
+# Opus muxed into .mp4, which QuickTime Player refuses ("contains
+# some media that isn't compatible"). MKV keeps best codecs.
+_QT_V = "[vcodec~='^(avc1|h264)']"
+_QT_A = "[acodec~='^(mp4a|aac)']"
+
+
+def format_selector(quality: str, output_format: str = "mp4") -> str:
+    """yt-dlp format selector for a quality label.
+
+    MP4: prefer H.264+AAC at (or below) the chosen height; if no
+    H.264 exists at that height, take the best H.264 below it
+    rather than AV1/VP9 at full height (QuickTime compatibility
+    wins over resolution). Only when a source has NO H.264 at all
+    do we take the best available codecs — the post-download
+    codec check then re-encodes to H.264/AAC.
+    MKV: best codecs, unchanged."""
     match = re.match(r"(\d+)p", quality or "")
-    if match:
-        h = match.group(1)
-        return f"bv*[height<={h}]+ba/b[height<={h}]"
-    return "bv*+ba/b"
+    h = match.group(1) if match else None
+    if (output_format or "mp4").lower() == "mkv":
+        return (f"bv*[height<={h}]+ba/b[height<={h}]" if h
+                else "bv*+ba/b")
+    cap = f"[height<={h}]" if h else ""
+    return "/".join([
+        f"bv{cap}{_QT_V}+ba{_QT_A}",          # H.264 + AAC (ideal)
+        f"bv{cap}{_QT_V}+ba",                 # H.264 + any audio
+        f"bv*{cap}{_QT_V}{_QT_A}",            # combined H.264+AAC
+        f"bv*{cap}{_QT_V}",                   # combined H.264
+        f"bv{cap}+ba{_QT_A}",                 # no H.264: best + AAC
+        f"bv*{cap}+ba",                       # no H.264 at all
+        f"b{cap}[ext=mp4]",
+        f"b{cap}",
+        "bv*+ba/b",
+    ])
 
 
 def friendly_error(exc: Exception) -> str:
@@ -374,7 +401,10 @@ def quality_options(info, heights):
         return f.get("acodec") not in (None, "none")
 
     audio_only = [f for f in formats if has_audio(f) and not has_video(f)]
-    best_audio = max(audio_only,
+    # MP4 downloads prefer AAC audio, so estimate with AAC when present.
+    aac_only = [f for f in audio_only
+                if str(f.get("acodec") or "").startswith(("mp4a", "aac"))]
+    best_audio = max(aac_only or audio_only,
                      key=lambda f: f.get("abr") or f.get("tbr") or 0,
                      default=None)
     best_audio_size = fmt_size(best_audio) if best_audio else None
@@ -383,7 +413,10 @@ def quality_options(info, heights):
         vids = [f for f in formats if has_video(f) and f.get("height") == h]
         if not vids:
             return None
-        best = max(vids, key=lambda f: f.get("tbr") or 0)
+        # MP4 downloads prefer H.264; estimate size from that stream.
+        h264 = [f for f in vids
+                if str(f.get("vcodec") or "").startswith(("avc1", "h264"))]
+        best = max(h264 or vids, key=lambda f: f.get("tbr") or 0)
         size = fmt_size(best)
         if not size:
             return None
@@ -1099,6 +1132,93 @@ def ensure_segment_duration(file_path, start, end, tmp_dir, index,
         f"downloaded file. Reason: {'; '.join(errors)[:500]}")
 
 
+
+# --------------------------------------------------------------------------
+# QuickTime compatibility check (MP4)
+# --------------------------------------------------------------------------
+
+_QT_VIDEO_OK = ("h264", "hevc")   # QuickTime plays both natively
+_QT_AUDIO_OK = ("aac", "alac")
+
+
+def ensure_quicktime_compatible(file_path, tmp_dir, index,
+                                progress_cb=None, job=None):
+    """Guarantee an MP4 QuickTime can open: H.264/HEVC + AAC.
+
+    Format selection already prefers avc1+mp4a, so this normally
+    only probes and returns. When a source had no H.264/AAC (the
+    selector fell back to AV1/VP9/Opus), fix the file: audio-only
+    problem -> copy video, re-encode audio to AAC (fast); video
+    problem -> re-encode video to H.264 with hardware accel when
+    available, audio copied if already AAC. Any failure delivers
+    the original file rather than losing the download.
+    progress_cb(frac, stage) reports progress."""
+    file_path = Path(file_path)
+    if file_path.suffix.lower() not in (".mp4", ".mov", ".m4v"):
+        return file_path
+    video, audio = probe_streams(file_path)
+    vcodec = (video or {}).get("codec_name")
+    acodec = (audio or {}).get("codec_name")
+    print(f"[quicktime] {file_path.name} video={vcodec} "
+          f"audio={acodec}", flush=True)
+    video_ok = video is None or vcodec in _QT_VIDEO_OK
+    audio_ok = audio is None or acodec in _QT_AUDIO_OK
+    if video_ok and audio_ok:
+        return file_path
+    ffmpeg = find_ffmpeg()
+    if not ffmpeg:
+        print("[quicktime] ffmpeg missing; delivering as downloaded",
+              flush=True)
+        return file_path
+    stage = "Making MP4 QuickTime-compatible..."
+    if progress_cb:
+        progress_cb(0.0, stage)
+    dst = Path(tmp_dir) / f"video{index}_qt.mp4"
+    args = [ffmpeg, "-y", "-i", str(file_path),
+            "-map_metadata", "-1", "-avoid_negative_ts", "make_zero"]
+    if video is not None:
+        args += ["-map", f"0:{video.get('index', 'v:0')}"]
+    if audio is not None:
+        args += ["-map", f"0:{audio.get('index', 'a:0')}"]
+    if video is not None:
+        if video_ok:
+            args += ["-c:v", "copy"]
+        else:
+            args += ["-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2"]
+            args += toolkit.video_encoder_args(ffmpeg, crf=19)
+            # hvc1-style tag problems aside, avc1 tag is what
+            # QuickTime expects for H.264 in MP4.
+            args += ["-tag:v", "avc1"]
+    if audio is not None:
+        args += (["-c:a", "copy"] if audio_ok
+                 else ["-c:a", "aac", "-b:a", "160k"])
+    args += ["-movflags", "+faststart", str(dst)]
+    duration = probe_duration(file_path)
+    try:
+        run_ffmpeg(args,
+                   progress_cb=(lambda f: progress_cb(f, stage))
+                   if progress_cb else None,
+                   duration=duration,
+                   timeout=max(1800, (duration or 0) * 30), job=job)
+    except toolkit.JobCancelled:
+        raise
+    except Exception as exc:
+        print(f"[quicktime] conversion failed, delivering original: "
+              f"{exc}", flush=True)
+        return file_path
+    if not _usable_file(dst):
+        print("[quicktime] conversion produced no file; delivering "
+              "original", flush=True)
+        return file_path
+    new_video, new_audio = probe_streams(dst)
+    print(f"[quicktime] converted -> video="
+          f"{(new_video or {}).get('codec_name')} audio="
+          f"{(new_audio or {}).get('codec_name')}", flush=True)
+    if progress_cb:
+        progress_cb(1.0, stage)
+    return dst
+
+
 # --------------------------------------------------------------------------
 # API
 # --------------------------------------------------------------------------
@@ -1271,9 +1391,12 @@ def run_download_job(job, url, quality, segments, req):
             # Reserve 30% of this unit's progress for post-download
             # processing (segment verify/trim/re-encode, vertical,
             # GIF) so percent keeps moving during that stage.
+            qt_check = (not is_audio and not req.make_gif
+                        and req.output_format != "mkv")
             needs_processing = start is not None or (
                 not is_audio and (req.vertical or req.make_gif))
-            reserve = 0.3 if needs_processing else 0.0
+            reserve = 0.3 if needs_processing else (
+                0.15 if qt_check else 0.0)
             progress_hook, pp_hook = make_hooks(
                 job, i, len(units), completed, reserve=reserve)
 
@@ -1319,7 +1442,7 @@ def run_download_job(job, url, quality, segments, req):
                     {"key": "EmbedThumbnail"},
                 ]
             else:
-                opts["format"] = format_selector(quality)
+                opts["format"] = format_selector(quality, req.output_format)
                 opts["merge_output_format"] = (
                     "mkv" if req.output_format == "mkv" else "mp4")
                 if req.embed_subtitles and req.subtitle_lang:
@@ -1368,9 +1491,10 @@ def run_download_job(job, url, quality, segments, req):
             seg_trimmed = False
             # Split the reserved share when both segment processing
             # and vertical/GIF processing will run.
-            seg_share_end = 0.7 if (start is not None and not is_audio
+            seg_share_end = 0.6 if (start is not None and not is_audio
                                     and (req.vertical
-                                         or req.make_gif)) else 1.0
+                                         or req.make_gif)) else (
+                0.85 if start is not None and qt_check else 1.0)
             if start is not None:
                 stage = (f"Processing segment {i} "
                          f"({start:.0f}-{end:.0f}s)...")
@@ -1394,7 +1518,7 @@ def run_download_job(job, url, quality, segments, req):
                            speed=None, eta_seconds=None)
                 fx_cb = processing_cb(seg_share_end
                                       if start is not None else 0.0,
-                                      1.0)
+                                      0.85 if qt_check else 1.0)
                 if req.vertical:
                     vpath = Path(tmp_dir) / f"video{i}_vertical.mp4"
                     make_vertical(ffmpeg, file_path, vpath,
@@ -1411,6 +1535,19 @@ def run_download_job(job, url, quality, segments, req):
                                  (0.5 + f * 0.5) if req.vertical else f),
                              job=job)
                     file_path, ext = gpath, "gif"
+                job["message"] = None
+
+            # QuickTime check: MP4 must be H.264/HEVC + AAC or
+            # QuickTime refuses it (AV1/VP9/Opus fallback sources).
+            if qt_check and ext in ("mp4", "mov", "m4v"):
+                share_from = (0.85 if (start is not None
+                                       or req.vertical)
+                              else 0.0)
+                file_path = ensure_quicktime_compatible(
+                    file_path, tmp_dir, i,
+                    progress_cb=processing_cb(share_from, 1.0),
+                    job=job)
+                ext = file_path.suffix.lstrip(".") or ext
                 job["message"] = None
 
             suffix = ""
