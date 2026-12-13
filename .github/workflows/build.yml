@@ -34,7 +34,7 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          $env:MIRAJ_NO_BROWSER = "1"
+          $env:MIRAJ_HEADLESS = "1"
           $env:MIRAJ_DATA_DIR = "$env:RUNNER_TEMP\miraj-data"
           $p = Start-Process -FilePath "dist\MirajMediaToolkit.exe" -PassThru
           $ok = $false
@@ -51,7 +51,7 @@ jobs:
       - name: Smoke test + make DMG (macOS)
         if: runner.os == 'macOS'
         run: |
-          export MIRAJ_NO_BROWSER=1
+          export MIRAJ_HEADLESS=1
           export MIRAJ_DATA_DIR="$RUNNER_TEMP/miraj-data"
           "dist/Miraj Media Toolkit.app/Contents/MacOS/MirajMediaToolkit" &
           APP_PID=$!
@@ -97,8 +97,8 @@ jobs:
           tag_name: ${{ github.ref_type == 'tag' && github.ref_name || format('build-{0}', github.run_number) }}
           name: Miraj Media Toolkit ${{ github.ref_type == 'tag' && github.ref_name || format('build {0}', github.run_number) }}
           body: |
-            Windows: download MirajMediaToolkit-Windows.exe and double-click.
-            macOS: download MirajMediaToolkit-macOS.dmg, open it, drag the app to Applications.
+            Windows: download MirajMediaToolkit-Windows.exe and double-click. It opens in its own app window (no browser).
+            macOS: download MirajMediaToolkit-macOS.dmg, open it, drag the app to Applications. It opens in its own app window (no browser).
             First run downloads ffmpeg/ffprobe/Deno once (~120 MB).
             Unsigned build: Windows SmartScreen -> More info -> Run anyway.
             macOS Gatekeeper: right-click app -> Open (or xattr -dr com.apple.quarantine on the app).
