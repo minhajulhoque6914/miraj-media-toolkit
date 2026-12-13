@@ -85,7 +85,7 @@ except Exception:
 SETTINGS_FILE = DATA_DIR / "settings.json"
 JOBS_FILE = DATA_DIR / "jobs.json"
 UPLOAD_DIR = DATA_DIR / "workspace_uploads"
-VERSION = "3.2.3"
+VERSION = "3.3.0"
 APP_NAME = "Miraj Media Toolkit"
 MAX_UPLOAD_BYTES = 2 * 1024 * 1024 * 1024  # 2 GB per file
 
