@@ -39,8 +39,7 @@ app = FastAPI(title="Miraj Media Toolkit")
 
 HOST = "127.0.0.1"
 PORT = 8765
-APP_DIR = Path(os.environ.get("MIRAJ_RESOURCE_DIR")
-               or getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
+APP_DIR = toolkit.APP_DIR  # resolved by toolkit (bundle-aware)
 DATA_DIR = Path(os.environ.get("MIRAJ_DATA_DIR") or APP_DIR)
 try:
     DATA_DIR.mkdir(parents=True, exist_ok=True)
