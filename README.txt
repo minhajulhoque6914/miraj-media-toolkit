@@ -207,9 +207,20 @@ MAC (.dmg)
 Downloads still save to your Downloads folder by default;
 use the Browse button in the app to change it.
 
-Version 3.2.1 note: if an older copy of the app/ZIP server is
-still running, the app now detects it (wrong version or missing
+Version 3.2.2 note: downloads failing instantly on first run
+are fixed. The app now sets up ffmpeg/ffprobe/Deno with a
+visible progress banner, validates each tool by running it
+(a partial/corrupt copy is re-downloaded automatically), waits
+for setup before downloading, and shows the real error reason
+instead of a generic "Download failed" message.
+The sidebar footer should read v3.2.2.
+If anything still fails, the exact reason is in the log files:
+  Mac:     ~/Library/Application Support/MirajMediaToolkit/
+           launcher.log and app.log (same folder)
+  Windows: %APPDATA%\MirajMediaToolkit\launcher.log and app.log
+Send those two files when asking for help.
+Older-copy note: if an older copy of the app/ZIP server is
+still running, the app detects it (wrong version or missing
 interface) and replaces it automatically. If the window ever
 shows "interface files are missing", quit the app fully
-(Cmd+Q on Mac), make sure no old copy is running, and reopen;
-the sidebar footer should read v3.2.1.
+(Cmd+Q on Mac), make sure no old copy is running, and reopen.
