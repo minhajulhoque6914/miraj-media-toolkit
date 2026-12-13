@@ -36,6 +36,7 @@ import webbrowser
 import zipfile
 from pathlib import Path
 
+EXPECTED_VERSION = "3.2.1"
 HOST = "127.0.0.1"
 PORT = 8765
 URL = f"http://{HOST}:{PORT}"
@@ -186,6 +187,100 @@ def wait_until_ready(timeout=30.0) -> bool:
     return port_in_use()
 
 
+
+def resource_candidates():
+    """All places bundled static/ may live (see toolkit.py)."""
+    cands = []
+    def add(p):
+        if p:
+            p = Path(p)
+            if p not in cands:
+                cands.append(p)
+    add(os.environ.get("MIRAJ_RESOURCE_DIR"))
+    add(getattr(sys, "_MEIPASS", None))
+    try:
+        exe_dir = Path(sys.executable).resolve().parent
+    except Exception:
+        exe_dir = None
+    if exe_dir is not None:
+        add(exe_dir)
+        add(exe_dir / "_internal")
+        add(exe_dir.parent / "Resources")
+        add(exe_dir.parent / "Frameworks")
+        add(exe_dir.parent / "MacOS")
+    add(Path(__file__).resolve().parent)
+    add(Path.cwd())
+    return cands
+
+
+def resolve_resource_dir():
+    for c in resource_candidates():
+        if (c / "static" / "index.html").is_file():
+            return c
+        if c.name == "static" and (c / "index.html").is_file():
+            return c.parent
+    return None
+
+
+def existing_server_ok() -> bool:
+    """True only if the server already on the port serves THIS
+    version's real UI. Guards against reusing a stale/broken server
+    left running by an older ZIP/app copy (which showed the
+    'static/ missing' page inside the new app window)."""
+    try:
+        with urllib.request.urlopen(URL + "/", timeout=3) as r:
+            html = r.read().decode("utf-8", "replace")
+        if "interface files (static/) are missing" in html:
+            return False
+        if "Downloader" not in html:
+            return False
+        with urllib.request.urlopen(URL + "/api/version", timeout=3) as r:
+            return EXPECTED_VERSION in r.read().decode("utf-8", "replace")
+    except Exception:
+        return False
+
+
+def stop_existing_server() -> bool:
+    """Kill whatever listens on our port (stale copy of this app)."""
+    import subprocess
+    try:
+        if sys.platform.startswith("win"):
+            out = subprocess.run(
+                ["powershell", "-NoProfile", "-Command",
+                 f"(Get-NetTCPConnection -LocalPort {PORT} -State Listen "
+                 "-ErrorAction SilentlyContinue).OwningProcess"],
+                capture_output=True, text=True, timeout=20).stdout
+            pids = [int(x) for x in out.split() if x.strip().isdigit()]
+        else:
+            out = subprocess.run(["lsof", "-ti", f"tcp:{PORT}"],
+                                 capture_output=True, text=True,
+                                 timeout=20).stdout
+            pids = [int(x) for x in out.split() if x.strip().isdigit()]
+    except Exception as exc:
+        log(f"Could not find stale server process: {exc}")
+        return False
+    killed = False
+    for pid in pids:
+        if pid == os.getpid():
+            continue
+        try:
+            if sys.platform.startswith("win"):
+                subprocess.run(["taskkill", "/PID", str(pid), "/F"],
+                               capture_output=True, timeout=20)
+            else:
+                os.kill(pid, 15)
+            killed = True
+            log(f"Stopped stale server (pid {pid}).")
+        except Exception as exc:
+            log(f"Could not stop stale server pid {pid}: {exc}")
+    if killed:
+        for _ in range(20):
+            if not port_in_use():
+                break
+            time.sleep(0.25)
+    return killed and not port_in_use()
+
+
 def headless() -> bool:
     return bool(os.environ.get("MIRAJ_HEADLESS")
                 or os.environ.get("MIRAJ_NO_BROWSER"))
@@ -244,11 +339,22 @@ def main():
     DATA.mkdir(parents=True, exist_ok=True)
     _fix_windowed_streams()
     os.environ.setdefault("MIRAJ_DATA_DIR", str(DATA))
-    if getattr(sys, "frozen", False):
-        os.environ.setdefault("MIRAJ_RESOURCE_DIR", sys._MEIPASS)
-    log(f"Miraj Media Toolkit starting; data folder: {DATA}")
+    res = resolve_resource_dir()
+    if res is not None:
+        # Force (not setdefault): a stale env/_MEIPASS guess must not
+        # shadow the location that actually contains static/.
+        os.environ["MIRAJ_RESOURCE_DIR"] = str(res)
+        log(f"Interface files: {res / 'static'}")
+    else:
+        log("WARNING: static/index.html not found in any candidate: "
+            + ", ".join(str(c) for c in resource_candidates()))
+    log(f"Miraj Media Toolkit v{EXPECTED_VERSION} starting; "
+        f"data folder: {DATA}")
 
     already = port_in_use() and wait_until_ready(timeout=3)
+    if already and not existing_server_ok():
+        log("Existing server on port 8765 is stale/broken; replacing it.")
+        already = not stop_existing_server()
     server = None
     server_thread = None
     if already:
