@@ -9,7 +9,7 @@ import os
 # Contents/Frameworks/static (macOS .app); resolver checks both
 # plus Contents/Resources.
 datas = [(os.path.join(SPECPATH, "static"), "static")]
-# v3.2.3: bundle ffmpeg + ffprobe + Deno INSIDE the app so first
+# Bundle ffmpeg + ffprobe + Deno + aria2c INSIDE the app so first
 # run never downloads tools (fragile: DNS/host failures on the
 # user's network broke setup). CI fetches static builds into bin/
 # before running PyInstaller. Datas (not binaries) so PyInstaller
@@ -37,7 +37,8 @@ for pkg in ("yt_dlp", "yt_dlp_ejs", "uvicorn", "fastapi", "starlette",
     except Exception:
         pass
 hiddenimports += collect_submodules("uvicorn")
-hiddenimports += ["yt_dlp_ejs", "yt_dlp_ejs.yt.solver", "tools_setup"]
+hiddenimports += ["yt_dlp_ejs", "yt_dlp_ejs.yt.solver", "tools_setup",
+                  "torrent_engine"]
 hiddenimports += ["webview", "webview.platforms.cocoa",
                   "webview.platforms.edgechromium",
                   "webview.platforms.winforms", "clr"]
