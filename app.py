@@ -34,6 +34,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 import toolkit
+import tools_setup
 
 app = FastAPI(title="Miraj Media Toolkit")
 
@@ -47,6 +48,9 @@ except Exception:
     pass
 DOWNLOAD_DIR = Path(os.environ.get("VDL_DOWNLOAD_DIR",
                                    Path.home() / "Downloads"))
+# Tools (ffmpeg/ffprobe/Deno) may also live next to the app files
+# (ZIP mode start scripts put them there).
+tools_setup.EXTRA_DIRS = [APP_DIR, APP_DIR / "bin"]
 
 
 # --------------------------------------------------------------------------
@@ -268,66 +272,125 @@ def format_selector(quality: str, output_format: str = "mp4") -> str:
     ])
 
 
+_ANSI_RE = re.compile(r"\x1b\[[0-9;]*m")
+
+
+def clean_error_text(text: str) -> str:
+    """yt-dlp's real message, made readable: strip ANSI colour,
+    the "ERROR:" prefix and "[youtube] <id>:" extractor prefix,
+    collapse whitespace, cap the length. Never empty."""
+    text = _ANSI_RE.sub("", str(text or ""))
+    text = re.sub(r"^\s*ERROR:\s*", "", text)
+    text = re.sub(r"^\[[^\]]+\]\s*[\w-]{6,}:\s*", "", text)
+    text = re.sub(r"\s+", " ", text).strip()
+    if len(text) > 400:
+        text = text[:397].rstrip() + "…"
+    return text
+
+
 def friendly_error(exc: Exception) -> str:
-    text = str(exc)
-    low = text.lower()
-    # Processing (ffmpeg) failures carry their real reason in the
-    # message — surface it instead of a generic "Download failed",
-    # which hid segment-processing bugs completely.
+    """Plain-English error that ALWAYS carries the real reason.
+
+    v3.2.1 swallowed unknown errors into "Download failed; check
+    the link and try again." — in the windowed app the real reason
+    was invisible, so a first-run tools failure looked like a bad
+    link. Now the cleaned yt-dlp/ffmpeg message is shown, and the
+    full traceback goes to <data>/app.log."""
+    raw = str(exc)
+    detail = clean_error_text(raw)
+    low = raw.lower()
+    tools_setup.log_line(f"[error] {raw[:2000]}", exc)
+
+    def with_detail(prefix):
+        if detail and detail.lower() not in prefix.lower():
+            return f"{prefix} ({detail})"
+        return prefix
+
+    if isinstance(exc, tools_setup.ToolsError):
+        return detail or str(exc)
     if low.startswith("ffmpeg failed") or "processing failed" in low:
-        print(f"[error] {text[:2000]}", flush=True)
-        detail = text.split(":", 1)[1].strip() if ":" in text else ""
+        d = raw.split(":", 1)[1].strip() if ":" in raw else ""
         return ("Processing failed after the download"
-                + (f": {detail[:400]}" if detail else
-                   " — see the app console for the ffmpeg log."))
+                + (f": {clean_error_text(d)[:400]}" if d else
+                   f" — details in the log: {tools_setup.log_path()}"))
     if isinstance(exc, subprocess.TimeoutExpired) or \
             "timed out after" in low:
-        print(f"[error] {text[:2000]}", flush=True)
-        return ("Processing took too long and was stopped. "
-                "Try a shorter segment or a lower quality.")
-    if any(s in low for s in ("private", "unavailable", "not available",
-                              "removed", "deleted", "does not exist",
+        return with_detail(
+            "Processing took too long and was stopped. "
+            "Try a shorter segment or a lower quality.")
+    if any(s in low for s in ("n challenge", "n-challenge",
+                              "js runtime", "javascript runtime",
+                              "no supported javascript",
+                              "challenge solving", "ejs")):
+        return with_detail(
+            "YouTube's verification step could not be solved "
+            "(the Deno helper may still be setting up or failed). "
+            "Wait for tool setup to finish, then try again.")
+    if "ffmpeg" in low and any(s in low for s in (
+            "not found", "no such file", "not installed",
+            "ffprobe")):
+        return with_detail(
+            "ffmpeg/ffprobe is missing or not working, so the file "
+            "could not be processed. Restart the app so it can set "
+            "up its tools, then try again.")
+    if "http error 403" in low or "403: forbidden" in low:
+        return with_detail(
+            "The site refused the download (HTTP 403). The link "
+            "may need a login, or the site is blocking downloads "
+            "right now — try again later.")
+    if "http error 404" in low or "404: not found" in low:
+        return with_detail(
+            "The video was not found (HTTP 404) — it may have "
+            "been removed.")
+    if "http error 429" in low or "too many requests" in low:
+        return with_detail(
+            "The site is rate-limiting downloads (HTTP 429). "
+            "Wait a few minutes and try again.")
+    if any(s in low for s in ("private", "unavailable",
+                              "not available", "removed", "deleted",
+                              "does not exist",
                               "no longer available")):
-        return ("This video is unavailable — it may be private or removed")
+        return with_detail(
+            "This video is unavailable — it may be private or "
+            "removed.")
     if "sign in" in low or "login" in low or "cookies" in low or \
             "age-restricted" in low or "confirm your age" in low:
-        return "This video needs a login; try a public link."
+        return with_detail(
+            "This video needs a login; try a public link.")
     if "unsupported url" in low or "no suitable extractor" in low:
-        return "This link is not supported — paste a direct video link."
-    if "timed out" in low or "network" in low or "unable to download" in low:
-        return "Network problem, please retry."
+        return with_detail(
+            "This link is not supported — paste a direct video "
+            "link.")
+    if "requested format is not available" in low or \
+            "no video formats" in low or "no formats" in low:
+        return with_detail(
+            "No downloadable format was found for this video at "
+            "the chosen quality. Try a different quality.")
     if "no file produced" in low:
-        return "The download finished but no media file was produced."
-    if "ffmpeg not found" in low:
-        return ("ffmpeg was not found, so the file could not be "
-                "processed. Restart the app so it can download ffmpeg.")
-    # Never dump raw yt-dlp errors/paths to the user; log detail locally.
-    print(f"[error] {text[:2000]}", flush=True)
-    return "Download failed; check the link and try again."
+        return with_detail(
+            "The download finished but no media file was produced.")
+    if any(s in low for s in ("timed out", "timeout", "network",
+                              "unable to download", "connection",
+                              "urlopen error", "name resolution")):
+        return with_detail(
+            "Network problem — check your internet connection "
+            "and retry.")
+    if detail:
+        return f"Download failed: {detail}"
+    return (f"Download failed ({type(exc).__name__}). "
+            f"Details in the log: {tools_setup.log_path()}")
 
 
 def find_ffmpeg():
-    """ffmpeg from PATH, or the copy the start script put next to app.py."""
-    found = shutil.which("ffmpeg")
-    if found:
-        return found
-    for cand in (DATA_DIR / "bin" / "ffmpeg", DATA_DIR / "bin" / "ffmpeg.exe",
-                 APP_DIR / "ffmpeg", APP_DIR / "ffmpeg.exe",
-                 APP_DIR / "bin" / "ffmpeg", APP_DIR / "bin" / "ffmpeg.exe"):
-        if cand.is_file():
-            return str(cand)
-    return None
+    """Validated ffmpeg (PATH or app bin), or None. A partial or
+    corrupt binary is never returned (tools_setup validates by
+    running it)."""
+    return tools_setup.find_tool("ffmpeg")
 
 
 def find_deno():
-    """Deno (JS runtime yt-dlp needs for full YouTube extraction):
-    the copy the start script put next to app.py, or one on PATH."""
-    for cand in (DATA_DIR / "bin" / "deno", DATA_DIR / "bin" / "deno.exe",
-                 APP_DIR / "deno", APP_DIR / "deno.exe",
-                 APP_DIR / "bin" / "deno", APP_DIR / "bin" / "deno.exe"):
-        if cand.is_file():
-            return str(cand)
-    return shutil.which("deno")
+    """Validated Deno (JS runtime for YouTube), or None."""
+    return tools_setup.find_tool("deno")
 
 
 def base_opts() -> dict:
@@ -1222,9 +1285,24 @@ def ensure_quicktime_compatible(file_path, tmp_dir, index,
 # API
 # --------------------------------------------------------------------------
 
+def _wait_tools_for_info():
+    """Analyze waits briefly for first-run tool setup so YouTube
+    formats are complete; if setup is failing, proceed anyway —
+    the banner shows the problem and the download job will wait
+    properly / report the real reason."""
+    snap = tools_setup.status()
+    if snap["status"] in ("idle", "downloading"):
+        try:
+            tools_setup.wait_for_tools(timeout=180)
+        except tools_setup.ToolsError as exc:
+            tools_setup.log_line(
+                f"[info] proceeding without full tools: {exc}")
+
+
 @app.post("/api/info")
 def api_info(req: UrlRequest):
     url = validate_url(req.url)
+    _wait_tools_for_info()
     if is_playlist_url(url):
         try:
             return playlist_payload(url)
@@ -1344,7 +1422,16 @@ def run_download_job(job, url, quality, segments, req):
         if not os.access(save_dir, os.W_OK):
             raise SegmentError(
                 f"Save folder is not writable: {save_dir}")
-        job.update(status="starting")
+        # Never race first-run tool setup: wait (cancellably) until
+        # ffmpeg/ffprobe/Deno are downloaded AND validated. On
+        # failure the job error names the tool and the reason.
+        try:
+            tools_setup.wait_for_tools(
+                job=job, timeout=600,
+                cancel_check=lambda: toolkit.check_cancelled(job))
+        except tools_setup.ToolsError as exc:
+            raise SegmentError(str(exc))
+        job.update(status="starting", message=None)
         with yt_dlp.YoutubeDL(base_opts()) as ydl:
             info = ydl.extract_info(url, download=False)
         toolkit.check_cancelled(job)
@@ -1621,6 +1708,7 @@ def run_download_job(job, url, quality, segments, req):
         job.update(status=job.get("cancel_mode") or "cancelled",
                    error=None, speed=None, eta_seconds=None)
     except SegmentError as exc:
+        tools_setup.log_line(f"[download] job error: {exc}", exc)
         job.update(status="error", error=str(exc),
                    speed=None, eta_seconds=None)
     except Exception as exc:
@@ -1639,6 +1727,18 @@ def run_download_job(job, url, quality, segments, req):
 @app.get("/health")
 def health():
     return {"ok": True}
+
+
+@app.get("/api/tools/status")
+def api_tools_status():
+    """ffmpeg/ffprobe/Deno readiness: status, percent, message,
+    per-tool validated paths. The UI banner polls this."""
+    return tools_setup.status()
+
+
+@app.post("/api/tools/retry")
+def api_tools_retry():
+    return tools_setup.ensure_tools_async(force=True)
 
 
 @app.post("/api/thumbnail")
@@ -1792,6 +1892,11 @@ toolkit.init(
 )
 app.include_router(toolkit.router)
 toolkit.restore_jobs()  # unfinished downloads -> 'interrupted' (retryable)
+# Start tool setup immediately (also covers ZIP/script mode, where
+# there is no launcher). The UI banner shows progress; download
+# jobs wait for readiness instead of racing it.
+if not os.environ.get("MIRAJ_TOOLS_AUTOSTART") == "0":
+    tools_setup.ensure_tools_async()
 
 STATIC_DIR = APP_DIR / "static"
 if STATIC_DIR.is_dir():
