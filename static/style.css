@@ -624,3 +624,18 @@ input[type="range"]{accent-color:var(--accent)}
 @media (prefers-reduced-motion:reduce){
   *{animation-duration:.01ms!important;transition-duration:.01ms!important}
 }
+
+/* tools setup banner (v3.2.2) */
+.tools-banner{display:flex;align-items:center;gap:16px;margin:14px 22px 0;
+  padding:12px 18px;border-radius:var(--radius-sm);
+  background:var(--surface);border:1px solid var(--border);
+  box-shadow:var(--shadow);font-size:14px}
+.tools-banner[hidden]{display:none}
+.tools-banner-text{display:flex;flex-direction:column;min-width:0}
+.tools-banner-text span{color:var(--muted)}
+.tools-banner-bar{flex:1;height:8px;border-radius:99px;
+  background:var(--surface-2);overflow:hidden;min-width:80px}
+#toolsBannerFill{height:100%;width:0%;border-radius:99px;
+  background:var(--teal-grad);transition:width .4s ease}
+.tools-banner.error{border-color:var(--danger)}
+.tools-banner.error #toolsBannerFill{background:var(--danger)}
