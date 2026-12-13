@@ -1,0 +1,162 @@
+===============================================================
+  MIRAJ MEDIA TOOLKIT — Video Downloader & Creative Tools
+  Works on macOS and Windows. No Python install needed.
+===============================================================
+
+WHAT IT DOES
+- Download video/audio from YouTube, Facebook, Pinterest,
+  Instagram, TikTok, X and 1,700+ sites (public videos).
+- Pick quality (up to 2160p) with file size shown, real
+  progress bar, playlist + multi-link queue.
+- Play the video inside the app and download exact clips
+  (as many segments as you want), 9:16 Reel crop, GIF.
+- Subtitles (.srt), transcript (.txt), HD thumbnail,
+  MP3/M4A with cover art.
+- Tools: trimmer, crop, compressor, merger, frame grab,
+  contact sheet, audio cutter/normalizer, subtitle editor,
+  image tools, project folders, bulk rename, history.
+- Downloads are fast: parallel fragments + hardware
+  acceleration (VideoToolbox on Mac, NVENC/QSV on Windows)
+  when available.
+
+The app runs on YOUR computer and opens in your browser at
+http://127.0.0.1:8765 — nothing is uploaded anywhere.
+Keep the black Terminal/console window open while using it.
+
+
+===============================================================
+  MAC — STEP BY STEP
+===============================================================
+
+1) Download the ZIP and unzip it (double-click the ZIP).
+   Keep the folder somewhere easy, e.g. Downloads.
+   The folder name should be: video_downloader_local
+
+2) FIRST RUN ONLY — if macOS says
+   "start_mac.command is damaged and can't be opened":
+   The file is NOT damaged; macOS blocks downloaded scripts.
+   a. Click Cancel (do NOT move it to Bin).
+   b. Press Cmd+Space, type Terminal, press Enter.
+   c. Paste this line and press Enter:
+      xattr -dr com.apple.quarantine ~/Downloads/video_downloader_local
+      (If your folder has a different name/location, adjust
+      the path. "Permission denied" lines are harmless.)
+   d. Now double-click start_mac.command.
+   If instead it says "unidentified developer":
+   right-click start_mac.command -> Open -> Open.
+
+3) Double-click start_mac.command.
+   First run downloads everything automatically (a few
+   minutes): Python 3.12, packages, ffmpeg + ffprobe, Deno.
+   You do NOT need to install Python yourself.
+   Later runs start in seconds.
+
+4) Your browser opens http://127.0.0.1:8765 automatically.
+   Paste a video link -> Analyze -> pick quality/clips ->
+   Download. Files save to your Downloads folder by default;
+   use the Browse button to choose another folder.
+
+5) STOP: press Ctrl+C in the Terminal window, or just close it.
+
+UPDATE (new version):
+1. Download the new ZIP and unzip it.
+2. Copy ALL files from the new folder into your existing
+   video_downloader_local folder, replacing the old ones.
+   Keep these if they exist: venv, uv, ffmpeg, ffprobe, deno
+   (so setup does not download again).
+3. Double-click start_mac.command. It automatically stops
+   any old copy still running, then starts the new version.
+4. In the browser press Cmd+Shift+R (hard refresh) so the
+   old page design is not shown from cache.
+Manual old-server stop (if ever needed):
+   lsof -ti:8765 | xargs kill
+
+
+===============================================================
+  WINDOWS — STEP BY STEP
+===============================================================
+
+1) Download the ZIP. Right-click it -> Extract All.
+   Keep the folder somewhere easy, e.g. Downloads.
+   The folder name should be: video_downloader_local
+
+2) Double-click start_windows.bat.
+   If Windows SmartScreen says "Windows protected your PC":
+   click "More info" -> "Run anyway". (The file is a plain
+   text script; you can open it in Notepad to read it.)
+
+3) First run downloads everything automatically (a few
+   minutes): Python 3.12, packages, ffmpeg + ffprobe, Deno.
+   You do NOT need to install Python yourself.
+   Later runs start in seconds.
+
+4) Your browser opens http://127.0.0.1:8765 automatically.
+   Paste a video link -> Analyze -> pick quality/clips ->
+   Download. Files save to your Downloads folder by default;
+   use the Browse button to choose another folder.
+
+5) STOP: press Ctrl+C in the black window, or just close it.
+
+UPDATE (new version):
+1. Download the new ZIP and extract it.
+2. Copy ALL files from the new folder into your existing
+   video_downloader_local folder, replacing the old ones.
+   Keep these if they exist: venv, uv.exe, ffmpeg.exe,
+   ffprobe.exe, deno.exe (so setup does not download again).
+3. Double-click start_windows.bat. It automatically stops
+   any old copy still running, then starts the new version.
+4. In the browser press Ctrl+Shift+R (hard refresh) so the
+   old page design is not shown from cache.
+Manual old-server stop (if ever needed), in Command Prompt:
+   netstat -ano | findstr :8765
+   taskkill /PID <the number at the end> /F
+
+
+===============================================================
+  TROUBLESHOOTING
+===============================================================
+
+Old design still showing after an update
+  -> The old server is still running, or the browser cached
+     the page. Restart with the start file (it stops the old
+     copy automatically), then hard-refresh:
+     Mac Cmd+Shift+R / Windows Ctrl+Shift+R.
+
+"Port 8765" / address already in use
+  -> An old copy is running. Stop it:
+     Mac:     lsof -ti:8765 | xargs kill
+     Windows: netstat -ano | findstr :8765
+              taskkill /PID <number> /F
+     Then run the start file again.
+
+Download is slow
+  -> Pick a lower quality (2160p files are huge — check the
+     MB size next to each quality). Clips are much faster
+     than full videos. Keep concurrency at 2 in Settings;
+     higher can slow each download on a normal connection.
+     Make sure Settings -> Speed limit is 0 (unlimited).
+     Your internet speed is the main limit; the app already
+     downloads fragments in parallel.
+
+A video will not download
+  -> Private, login-only, age-restricted or removed videos
+     cannot be downloaded. Try a public link. The app shows
+     the reason in plain English.
+
+YouTube quality missing / extraction error
+  -> Close the app and run the start file again; it updates
+     yt-dlp automatically on every start.
+
+First setup seems stuck
+  -> It downloads ~150 MB total the first time. Give it a
+     few minutes on a slow connection. If it fails, check
+     internet and run the start file again — it resumes
+     where it left off.
+
+Where are my files?
+  -> Default: your Downloads folder. The exact folder is
+     shown in the app before downloading, and the full file
+     path is shown when a download finishes. Change it with
+     the Browse button (Downloader page or Settings).
+
+Only download videos you have the right to save.
