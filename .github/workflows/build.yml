@@ -53,10 +53,19 @@ jobs:
             Write-Host "--- process ---"
             Get-Process MirajMediaToolkit -ErrorAction SilentlyContinue | Format-List Id,HasExited
           }
+          if ($ok) {
+            $html = (Invoke-WebRequest -Uri "http://127.0.0.1:8765/" -TimeoutSec 5).Content
+            $ver = (Invoke-WebRequest -Uri "http://127.0.0.1:8765/api/version" -TimeoutSec 5).Content
+            $js = Invoke-WebRequest -Uri "http://127.0.0.1:8765/static/app.js" -TimeoutSec 5
+            if ($html -match "interface files \(static/\) are missing") { $ok = $false; Write-Host "FAIL: missing-static fallback page served" }
+            if ($html -notmatch "Downloader") { $ok = $false; Write-Host "FAIL: UI marker Downloader not in /" }
+            if ($ver -notmatch "3\.2\.1") { $ok = $false; Write-Host "FAIL: /api/version is $ver" }
+            if ($js.StatusCode -ne 200) { $ok = $false; Write-Host "FAIL: /static/app.js not 200" }
+          }
           Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
           Get-Process MirajMediaToolkit -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
-          if (-not $ok) { Write-Error "Health check failed"; exit 1 }
-          Write-Host "Health check OK"
+          if (-not $ok) { Write-Error "Smoke test failed"; exit 1 }
+          Write-Host "Smoke test OK (health + real UI + version + static)"
       - name: Smoke test + make DMG (macOS)
         if: runner.os == 'macOS'
         run: |
@@ -69,9 +78,23 @@ jobs:
             if curl -sf http://127.0.0.1:8765/health; then ok=1; break; fi
             sleep 2
           done
+          if [ -n "$ok" ]; then
+            html=$(curl -sf http://127.0.0.1:8765/) || ok=""
+            ver=$(curl -sf http://127.0.0.1:8765/api/version) || ok=""
+            curl -sf -o /dev/null http://127.0.0.1:8765/static/app.js || ok=""
+            case "$html" in *"interface files (static/) are missing"*) echo "FAIL: missing-static fallback"; ok="";; esac
+            case "$html" in *Downloader*) ;; *) echo "FAIL: UI marker missing"; ok="";; esac
+            case "$ver" in *3.2.1*) ;; *) echo "FAIL: version $ver"; ok="";; esac
+            echo "Bundle static files:"
+            find "dist/Miraj Media Toolkit.app" -path "*static/index.html" || true
+          fi
           kill $APP_PID || true
-          if [ -z "$ok" ]; then echo "Health check failed"; exit 1; fi
-          echo "Health check OK"
+          if [ -z "$ok" ]; then
+            echo "Smoke test failed; launcher.log:"
+            cat "$RUNNER_TEMP/miraj-data/launcher.log" || true
+            exit 1
+          fi
+          echo "Smoke test OK (health + real UI + version + static)"
           mkdir -p dmg-staging
           cp -R "dist/Miraj Media Toolkit.app" dmg-staging/
           ln -s /Applications dmg-staging/Applications
