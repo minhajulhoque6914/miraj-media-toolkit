@@ -16,3 +16,4 @@ deno.exe
 uv
 uv.exe
 *.zip
+bin/
